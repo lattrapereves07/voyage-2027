@@ -111,7 +111,7 @@ window.CARNET_APP = (() => {
       const c = code();
       const liste = await attenteTout();
       if (!liste.length) return;
-      if (!c) { if (!silencieux) A().toast("Ajoute le code famille dans ⚙️ du carnet"); return; }
+      if (!c) { if (!silencieux) A().toast("Ajoute le code famille (bouton « Code famille » du carnet)"); return; }
       for (const item of liste.sort((a, b) => a.cree - b.cree)) {
         // 1. envoyer les fichiers pas encore envoyés
         const aEnvoyer = [];
@@ -164,12 +164,12 @@ window.CARNET_APP = (() => {
       vue.innerHTML = `
         <section class="bloc">
           <div class="rangee" style="justify-content:space-between">
-            <button class="btn corail" id="ecrire">✏️ Écrire une page</button>
-            <button class="icon-btn" id="regCarnet" aria-label="Réglages du carnet" style="color:var(--lagon)">⚙️</button>
+            <button class="btn corail" id="ecrire">Écrire une page</button>
+            <button class="btn sec mini" id="regCarnet">Code famille</button>
           </div>
           <p class="petit" style="margin-top:.6rem">${attente.length ? `⏳ ${attente.length} page(s) en attente · <button class="lien-mini" id="syncMaint">publier maintenant</button>` : "Tout est publié."}
             · <a href="carnet.html" target="_blank" rel="noopener">voir la page des proches ↗</a></p>
-          ${code() ? "" : `<p class="petit" style="color:var(--rouge)">Code famille manquant : touche ⚙️ pour pouvoir publier.</p>`}
+          ${code() ? "" : `<p class="petit" style="color:var(--rouge)">Code famille manquant : touche « Code famille » pour pouvoir publier.</p>`}
         </section>
         ${pagesAttente}
         ${posts.map((p) => window.CARNET.rendrePost(p, { famille: true })).join("") || (attente.length ? "" : `<section class="bloc mot"><div class="em">📖</div><p>Le carnet est tout neuf. Première page ?</p></section>`)}`;
@@ -233,14 +233,14 @@ window.CARNET_APP = (() => {
         <div class="deux"><label class="champ">Jour<input type="date" id="eJ" value="${e.jour}"></label><label class="champ">Lieu<input id="eL" value="${esc(e.lieu)}"></label></div>
         <label class="champ">Récit<textarea id="eX" rows="7" placeholder="Raconte…">${esc(e.texte)}</textarea></label>
 
-        <section class="bloc"><h3>📷 Photos & vidéos</h3>
-          <div class="miniatures" id="eMin">${e.fichiers.map((f, i) => `<div class="mini">${f.genre === "video" ? "🎬" : `<img src="${f.apercu}">`}<button data-supf="${i}">✕</button></div>`).join("")}</div>
+        <section class="bloc"><h3>Photos & vidéos</h3>
+          <div class="miniatures" id="eMin">${e.fichiers.map((f, i) => `<div class="vign">${f.genre === "video" ? "🎬" : `<img src="${f.apercu}">`}<button data-supf="${i}">✕</button></div>`).join("")}</div>
           ${e.occupe ? `<p class="petit">Compression en cours… ${e.progres || ""} Garde l'écran allumé.</p>` : ""}
           <label class="btn sec" style="display:inline-block">+ Ajouter<input type="file" id="eF" accept="image/*,video/*" multiple hidden></label>
           <p class="petit">Les photos et vidéos sont allégées automatiquement avant l'envoi.</p>
         </section>
 
-        <section class="bloc" style="background:#fff8e1"><h3>🧸 Le coin d'Isao</h3>
+        <section class="bloc" style="background:#eefaf7"><h3>Le coin d'Isao</h3>
           <p class="petit">Comment tu te sens, Isao ? (jusqu'à 3)</p>
           <div class="humeurs">${HUMEURS.map((h) => `<button data-hum="${h}" class="${e.isao.includes(h) ? "a" : ""}">${h}</button>`).join("")}</div>
           <div class="rangee" style="margin-top:.8rem">
@@ -250,7 +250,7 @@ window.CARNET_APP = (() => {
           </div>
           <div style="margin-top:.8rem">
             ${e.gommettes ? `<div class="pc-gommettes" style="transform:none">${window.GOMMETTES.rendre(e.gommettes)}</div>` : ""}
-            <button class="btn sec" id="eGom">🎨 ${e.gommettes ? "Modifier le dessin" : "Dessin à gommettes"}</button>
+            <button class="btn sec" id="eGom">${e.gommettes ? "Modifier le dessin" : "Dessin à gommettes"}</button>
           </div>
         </section>`;
 

@@ -110,19 +110,30 @@
       enreg.onstop = async () => {
         flux.getTracks().forEach((t) => t.stop());
         enreg = null;
-        bouton.classList.remove("enreg"); bouton.textContent = "🎙️";
+        bouton.classList.remove("enreg"); bouton.innerHTML = ICONES.micro;
         const blob = new Blob(morceaux, { type: morceaux[0]?.type || "audio/webm" });
         await voixSet(`${lang}:${mot.id}`, blob);
         toast("Voix enregistrée ✔︎ Elle remplace la voix de synthèse");
         rendre();
       };
       enreg.start();
-      bouton.classList.add("enreg"); bouton.textContent = "⏹";
-      toast("J'enregistre… touche ⏹ pour arrêter");
+      bouton.classList.add("enreg"); bouton.innerHTML = ICONES.stop;
+      toast("J'enregistre… touche le carré pour arrêter");
     } catch {
       toast("Micro non autorisé");
     }
   }
+
+  // ---------- Icônes (dessinées, même trait partout) ----------
+  const ico = (d, extra = "") => `<svg viewBox="0 0 24 24" class="ico" aria-hidden="true" ${extra}>${d}</svg>`;
+  const ICONES = {
+    son: ico('<path d="M4 10v4h4l5 4V6L8 10z" class="plein"/><path d="M16 9a4 4 0 0 1 0 6M19 6a8 8 0 0 1 0 12"/>'),
+    micro: ico('<rect x="9" y="3" width="6" height="11" rx="3" class="plein"/><path d="M6 11a6 6 0 0 0 12 0M12 17v4M9 21h6"/>'),
+    stop: ico('<rect x="7" y="7" width="10" height="10" rx="2" class="plein"/>'),
+    agrandir: ico('<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>'),
+    reglages: ico('<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2.3"/><circle cx="9" cy="17" r="2.3"/>')
+  };
+  document.addEventListener("click", (e) => { if (e.target.closest("[data-reglages]")) $("#btnReglages").click(); });
 
   // ---------- Navigation ----------
   const vue = $("#vue");
@@ -134,6 +145,7 @@
   }
   function rendre() {
     const page = route();
+    document.body.classList.remove("sans-tete");
     document.querySelectorAll(".tabbar a").forEach((a) => a.classList.toggle("actif", a.dataset.tab === page));
     const pages = { accueil: pageAccueil, langues: pageLangues, recap: pageRecap, carnet: pageCarnet };
     (pages[page] || pageAccueil)();
@@ -175,16 +187,32 @@
   }
 
   // ---------- Page Accueil / dashboard ----------
+  const SCENE = `<svg class="scene" viewBox="0 0 390 300" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
+    <defs><linearGradient id="gCiel" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffd8a8"/><stop offset="1" stop-color="#ff9e7a"/></linearGradient>
+    <linearGradient id="gMer" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#14a3b0"/><stop offset="1" stop-color="#0b7a8a"/></linearGradient></defs>
+    <rect width="390" height="300" fill="url(#gCiel)"/>
+    <circle cx="300" cy="112" r="74" fill="#ffb627" opacity=".18"/><circle cx="300" cy="112" r="52" fill="#ffb627"/>
+    <path d="M0 176 C 60 160, 120 166, 180 174 S 300 184, 390 166 V300 H0Z" fill="#0f8e9c"/>
+    <path d="M170 176 c20 -40 70 -48 104 -30 c18 10 30 22 40 34z" fill="#2fa36b"/><path d="M196 176 c18 -22 52 -30 82 -18" fill="none" stroke="#1d7d4f" stroke-width="3"/>
+    <g transform="translate(252 166)"><path d="M0 0 C -2 -30, 4 -56, 14 -76" stroke="#7a4a25" stroke-width="5" fill="none" stroke-linecap="round"/>
+     <g fill="#1d7d4f" transform="translate(14 -76)"><path d="M0 0 c-20 -10 -38 -4 -48 10 c16 -6 32 -6 48 -10z"/><path d="M0 0 c18 -14 38 -12 50 2 c-16 -4 -34 -2 -50 -2z"/><path d="M0 0 c-4 -18 6 -32 20 -38 c-8 12 -12 24 -20 38z"/><path d="M0 0 c-16 4 -26 18 -26 34 c6 -14 14 -24 26 -34z"/><path d="M0 0 c14 6 24 20 22 36 c-6 -14 -12 -24 -22 -36z"/></g></g>
+    <path d="M0 202 C 80 188, 160 212, 240 200 S 340 190, 390 202 V300 H0Z" fill="url(#gMer)"/>
+    <g fill="none" stroke="#bff1f0" stroke-width="2.5" stroke-linecap="round" opacity=".7"><path d="M40 230 q10 -6 20 0 t20 0"/><path d="M300 242 q10 -6 20 0 t20 0"/><path d="M150 268 q10 -6 20 0 t20 0"/></g>
+    <g transform="translate(110 216)"><g class="bateau"><path d="M-40 6 h86 l-10 12 h-66z" fill="#f2547d" stroke="#10262e" stroke-width="2.5" stroke-linejoin="round"/>
+     <path d="M-56 22 h112" stroke="#10262e" stroke-width="2.5" stroke-linecap="round"/><path d="M4 6 V-34 l28 34z" fill="#fff3df" stroke="#10262e" stroke-width="2.5" stroke-linejoin="round"/>
+     <circle cx="-14" cy="-2" r="6" fill="#10262e"/><circle cx="-26" cy="0" r="4" fill="#10262e"/><circle cx="-34" cy="2" r="3" fill="#10262e"/></g></g>
+  </svg>`;
+
   function pageAccueil() {
-    $("#titre").textContent = "Voyage 2027";
+    document.body.classList.add("sans-tete");
     const s = stats();
-    let hero;
+    let gros, sur, sous;
     if (s.jour < 1) {
       const j = 1 - s.jour;
-      hero = `<div class="petit">Départ le 27 décembre</div><div class="grand">J-${j}</div><div>${j <= 1 ? "C'est demain !" : "avant le grand départ ✈️"}</div>`;
+      sur = "Départ le 27 décembre"; gros = j <= 1 ? "Demain !" : `J-${j}`; sous = "Paris · Hong Kong · Cebu";
     } else {
       const ici = s.etapeActuelle;
-      hero = `<div class="petit">Jour</div><div class="grand">${s.jour}</div><div>${ici ? "📍 " + esc(ici.lieu) : "en route"}</div>`;
+      sur = "Jour"; gros = String(s.jour); sous = ici ? esc(ici.lieu) : "En route";
     }
     const prochains = etat.rappels.filter((r) => !r.fait).sort((a, b) => (a.date || "9").localeCompare(b.date || "9")).slice(0, 3);
     const lang = paysActuel();
@@ -192,30 +220,29 @@
     const motDuJour = motsLang[(Math.floor(Date.now() / 86400000)) % motsLang.length];
 
     vue.innerHTML = `
-      <section class="bloc hero">${hero}</section>
+      <section class="hero">${SCENE}
+        <button class="icon-btn reglages-hero" data-reglages aria-label="Réglages">${ICONES.reglages}</button>
+        <div class="compte"><small>${sur}</small><b>${gros}</b><span>${sous}</span></div>
+      </section>
       <div class="tuiles">
-        <div class="tuile"><div class="val">${fmtNb(s.parcouru)}</div><div class="lib">km parcourus / ${fmtNb(s.prevu)} prévus</div></div>
-        <div class="tuile"><div class="val">${s.pays}</div><div class="lib">pays traversés</div></div>
-        <div class="tuile"><div class="val">${s.mots}</div><div class="lib">mots appris</div></div>
-        <div class="tuile"><div class="val">${s.rappelsRestants}</div><div class="lib">choses à faire</div></div>
+        <div class="tuile" style="--c:var(--mangue)"><b>${fmtNb(s.parcouru)}&nbsp;km</b><span>sur ${fmtNb(s.prevu)}</span></div>
+        <div class="tuile" style="--c:#7fd6c9"><b>${s.pays}</b><span>pays</span></div>
+        <div class="tuile" style="--c:#ffc2cf"><b>${s.mots}</b><span>mots appris</span></div>
+        <div class="tuile" style="--c:#c9e98a"><b>${s.rappelsRestants}</b><span>à faire</span></div>
       </div>
-      <section class="bloc">
-        <h3>Le mot du jour ${window.LANGUES[lang].drapeau}</h3>
-        <div class="rangee" style="align-items:center">
-          <span style="font-size:2.6rem">${motDuJour.e}</span>
-          <div style="flex:1"><b style="color:var(--lagon);font-size:1.2rem">${esc(motDuJour[lang].t)}</b><br><span class="petit">${esc(motDuJour.fr)} · <i>${esc(motDuJour[lang].ph)}</i></span></div>
-          <button class="son" id="sonJour" aria-label="Écouter">🔊</button>
-        </div>
+      <section class="etiquette-mot">
+        <div class="em-mot">${motDuJour.e}</div>
+        <div class="txt"><small>Mot du jour · ${esc(window.LANGUES[lang].nom.split(" ")[0])}</small><b class="${motDuJour[lang].t.length > 13 ? "long" : ""}">${esc(motDuJour[lang].t)}</b><span>${esc(motDuJour.fr)}</span></div>
+        <button class="son" id="sonJour" aria-label="Écouter">${ICONES.son}</button>
       </section>
-      <section class="bloc">
-        <h3>Notre constellation ✨</h3>
+      <section class="carte-bloc">
+        <h2>Notre route</h2>
         ${carteSVG()}
-        <p class="petit">Points pleins : étapes datées. Cercles : envies, rien n'est figé.</p>
+        <p class="petit"><span class="pt plein"></span> étapes datées <span class="pt vide"></span> envies, rien n'est figé</p>
       </section>
-      <section class="bloc">
-        <h3>À ne pas oublier</h3>
-        ${prochains.length ? prochains.map(rappelHTML).join("") : "<p>Tout est fait 🎉</p>"}
-        <p><a href="#/recap" class="petit">Tout voir →</a></p>
+      <section class="section">
+        <div class="titre-ligne"><h2>À ne pas oublier</h2><a href="#/recap" class="lien">Tout voir</a></div>
+        ${prochains.length ? prochains.map(rappelHTML).join("") : `<p class="vide">Tout est fait 🎉</p>`}
       </section>`;
     $("#sonJour").onclick = () => parler(lang, motDuJour);
     brancherRappels();
@@ -226,9 +253,9 @@
     if (!pts.length) return "<p class='petit'>Ajoute des étapes pour voir la carte.</p>";
     let minLat = Math.min(...pts.map((p) => p.c[0])), maxLat = Math.max(...pts.map((p) => p.c[0]));
     let minLon = Math.min(...pts.map((p) => p.c[1])), maxLon = Math.max(...pts.map((p) => p.c[1]));
-    const marge = 2; minLat -= marge; maxLat += marge; minLon -= marge; maxLon += marge;
-    const W = 340, H = 300;
-    const sx = W / (maxLon - minLon), sy = H / (maxLat - minLat), sc = Math.min(sx, sy);
+    const marge = 2.2; minLat -= marge; maxLat += marge; minLon -= marge; maxLon += marge;
+    const W = 360, H = 260;
+    const sc = Math.min(W / (maxLon - minLon), H / (maxLat - minLat));
     const ox = (W - (maxLon - minLon) * sc) / 2, oy = (H - (maxLat - minLat) * sc) / 2;
     const xy = (c) => [ox + (c[1] - minLon) * sc, oy + (maxLat - c[0]) * sc];
     const today = auj();
@@ -237,22 +264,22 @@
     for (let i = 1; i < datees.length; i++) {
       const [x1, y1] = xy(coord(datees[i - 1])), [x2, y2] = xy(coord(datees[i]));
       const fait = versDate(datees[i].du) <= today;
-      const mx = (x1 + x2) / 2, my = (y1 + y2) / 2 - Math.hypot(x2 - x1, y2 - y1) * 0.2;
-      trace += `<path d="M${x1},${y1} Q${mx},${my} ${x2},${y2}" fill="none" stroke="${fait ? "#f3b63f" : "#7fb6c0"}" stroke-width="2" stroke-dasharray="${fait ? "0" : "5 5"}"/>`;
+      const mx = (x1 + x2) / 2 + (y2 - y1) * .25, my = (y1 + y2) / 2 - (x2 - x1) * .25;
+      trace += `<path d="M${x1},${y1} Q${mx},${my} ${x2},${y2}" fill="none" stroke="${fait ? "#ffb627" : "#ffffff"}" stroke-width="2.5" stroke-dasharray="${fait ? "0" : "2 7"}" stroke-linecap="round"/>`;
     }
-    const etoiles = Array.from({ length: 40 }, (_, i) => {
-      const x = (i * 97) % W, y = (i * 53 + i * i) % H;
-      return `<circle cx="${x}" cy="${y}" r="${i % 3 ? .6 : 1}" fill="#fff" opacity=".35"/>`;
-    }).join("");
+    let r = 11; const rnd = () => (r = r * 16807 % 2147483647) / 2147483647;
+    const vagues = Array.from({ length: 16 }, () => { const x = rnd() * W, y = rnd() * H; return `<path d="M${x} ${y} q5 -4 10 0 t10 0" fill="none" stroke="#bff1f0" stroke-width="1.6" opacity=".45" stroke-linecap="round"/>`; }).join("");
     const vus = new Set();
     const points = pts.map(({ e, c }) => {
       const [x, y] = xy(c);
       const date = !!e.du;
-      const label = vus.has(e.lieu) ? "" : `<text x="${x + 7}" y="${y + 4}" fill="#fff" font-size="10">${esc(e.lieu.replace(/ \(.*\)/, ""))}</text>`;
+      const nom = e.lieu.replace(/ \(.*\)/, "");
+      const ile = `<ellipse cx="${x}" cy="${y + 2}" rx="${date ? 11 : 8}" ry="${date ? 7 : 5}" fill="#fff3df" opacity="${date ? 1 : .55}"/>`;
+      const label = vus.has(e.lieu) ? "" : `<text x="${x + 13}" y="${y + 5}" class="lbl">${esc(nom)}</text>`;
       vus.add(e.lieu);
-      return (date ? `<circle cx="${x}" cy="${y}" r="5" fill="#f3b63f"/>` : `<circle cx="${x}" cy="${y}" r="4.5" fill="none" stroke="#e8735a" stroke-width="1.8"/>`) + label;
+      return ile + (date ? `<circle cx="${x}" cy="${y}" r="5" fill="#f2547d" stroke="#10262e" stroke-width="2"/>` : `<circle cx="${x}" cy="${y}" r="4" fill="none" stroke="#10262e" stroke-width="1.8"/>`) + label;
     }).join("");
-    return `<svg class="carte-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="Carte des étapes">${etoiles}${trace}${points}</svg>`;
+    return `<svg class="carte-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="Carte des étapes"><rect width="${W}" height="${H}" fill="#0f8e9c"/>${vagues}${trace}${points}</svg>`;
   }
 
   // ---------- Page Langues ----------
@@ -260,9 +287,9 @@
     const L = window.LANGUES;
     $("#titre").textContent = "Langues";
     const lang = etat.langue;
-    const modes = [["apprendre", "📚 Apprendre"], ["isao", "🧸 Jeu d'Isao"], ["quiz", "🎯 Quiz"], ["montrer", "📱 Montrer"]];
+    const modes = [["apprendre", "Apprendre"], ["isao", "Jeu d'Isao"], ["quiz", "Quiz"], ["montrer", "Montrer"]];
     let html = `<div class="chips">${Object.entries(L).map(([k, v]) => `<button class="chip ${k === lang ? "actif" : ""}" data-lang="${k}">${v.drapeau} ${v.nom.split(" ")[0]}</button>`).join("")}</div>
-      <div class="chips">${modes.map(([k, v]) => `<button class="chip ${k === ui.langMode ? "actif" : ""}" data-mode="${k}">${v}</button>`).join("")}</div>
+      <div class="chips onglets">${modes.map(([k, v]) => `<button class="chip ${k === ui.langMode ? "actif" : ""}" data-mode="${k}">${v}</button>`).join("")}</div>
       <div id="zoneLang"></div>`;
     vue.innerHTML = html;
     vue.querySelectorAll("[data-lang]").forEach((b) => b.onclick = () => { etat.langue = b.dataset.lang; sauver(); ui.index = 0; ui.quiz = null; rendre(); });
@@ -309,9 +336,9 @@
         ${t.jp ? `<div class="jp">${esc(t.jp)}</div>` : ""}
         ${t.note ? `<div class="note">💡 ${esc(t.note)}</div>` : ""}
         <div class="actions">
-          <button class="son" id="ecouter" aria-label="Écouter">🔊</button>
-          <button class="son" id="enreg" style="background:var(--lagon-clair)" aria-label="Enregistrer une voix">🎙️</button>
-          <button class="son" id="plein" style="background:var(--lagon-clair)" aria-label="Montrer en grand">📱</button>
+          <button class="son" id="ecouter" aria-label="Écouter">${ICONES.son}</button>
+          <button class="son sec" id="enreg" aria-label="Enregistrer une voix">${ICONES.micro}</button>
+          <button class="son sec" id="plein" aria-label="Montrer en grand">${ICONES.agrandir}</button>
         </div>
         <p class="petit" id="infoVoix"></p>
         <div class="nav-mots">
@@ -324,7 +351,7 @@
         <li data-i="${i}"><span class="em">${x.e}</span><span class="txt"><b>${esc(x[lang].t)}</b><span class="petit">${esc(x.fr)}</span></span>${su(lang, x.id) >= 2 ? '<span class="etoile">⭐</span>' : ""}</li>`).join("")}
       </ul></section>`;
     voixGet(`${lang}:${m.id}`).then((b) => {
-      if (b) $("#infoVoix").innerHTML = `🎙️ Voix enregistrée · <button class="lien-mini" id="effVoix">effacer</button>`;
+      if (b) $("#infoVoix").innerHTML = `Voix d'un habitant enregistrée · <button class="lien-mini" id="effVoix">effacer</button>`;
       const eff = $("#effVoix"); if (eff) eff.onclick = async () => { await voixSet(`${lang}:${m.id}`, null); rendre(); };
     });
     $("#retour").onclick = () => { ui.cat = null; rendre(); };
@@ -345,7 +372,7 @@
     d.className = "montrer";
     d.innerHTML = `<button class="fermer" aria-label="Fermer">✕</button><div class="em">${m.e}</div>
       <div class="local">${esc(m[lang].t)}</div>${m[lang].jp ? `<div class="petit">${esc(m[lang].jp)}</div>` : ""}<div class="fr">${esc(m.fr)}</div>
-      <p style="margin-top:2rem"><button class="son">🔊</button></p>`;
+      <p style="margin-top:2rem"><button class="son">${ICONES.son}</button></p>`;
     document.body.appendChild(d);
     d.querySelector(".fermer").onclick = () => d.remove();
     d.querySelector(".son").onclick = () => parler(lang, m);
@@ -384,7 +411,7 @@
         <p class="petit">Écoute ou lis, puis trouve la bonne image · ${q.score}/${q.total}</p>
         <div class="local">${esc(q.bon[lang].t)}</div>
         <div class="ph">« ${esc(q.bon[lang].ph)} »</div>
-        <div class="actions"><button class="son" id="qSon">🔊</button></div>
+        <div class="actions"><button class="son" id="qSon">${ICONES.son}</button></div>
         <div class="quiz-choix">${q.choix.map((m, i) => `<button data-q="${i}" aria-label="${esc(m.fr)}">${m.e}</button>`).join("")}</div>
         <p id="qRes" style="min-height:1.5rem;margin-top:.8rem"></p>
         <button class="btn" id="qSuiv" ${q.repondu ? "" : "hidden"}>Suivant →</button>
@@ -417,8 +444,8 @@
   // ---------- Page Récap ----------
   function pageRecap() {
     $("#titre").textContent = "Récap";
-    const onglets = [["rappels", "✅ À faire"], ["etapes", "📍 Étapes"], ["pays", "🌏 Infos pays"], ["argent", "💱 Argent"]];
-    vue.innerHTML = `<div class="chips">${onglets.map(([k, v]) => `<button class="chip ${k === ui.recapOnglet ? "actif" : ""}" data-o="${k}">${v}</button>`).join("")}</div><div id="zoneRecap"></div>`;
+    const onglets = [["rappels", "À faire"], ["etapes", "Étapes"], ["pays", "Infos pays"], ["argent", "Argent"]];
+    vue.innerHTML = `<div class="chips onglets">${onglets.map(([k, v]) => `<button class="chip ${k === ui.recapOnglet ? "actif" : ""}" data-o="${k}">${v}</button>`).join("")}</div><div id="zoneRecap"></div>`;
     vue.querySelectorAll("[data-o]").forEach((b) => b.onclick = () => { ui.recapOnglet = b.dataset.o; rendre(); });
     ({ rappels: ongletRappels, etapes: ongletEtapes, pays: ongletPays, argent: ongletArgent })[ui.recapOnglet]($("#zoneRecap"));
   }
@@ -624,7 +651,7 @@
   };
 
   // ---------- Hors ligne ----------
-  const VERSION = "0.2.0";
+  const VERSION = "0.3.0";
   const majReseau = () => { $("#horsLigne").hidden = navigator.onLine; };
   window.addEventListener("online", majReseau); window.addEventListener("offline", majReseau); majReseau();
   if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
