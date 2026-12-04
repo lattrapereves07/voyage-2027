@@ -64,7 +64,6 @@ window.ETAPES_DEFAUT = [
 ];
 
 window.RAPPELS_DEFAUT = [
-  { id: "r1", titre: "Permis de conduire international", date: "2026-12-15", cat: "papiers", note: "Urgent : délais de l'ANTS parfois longs." },
   { id: "r2", titre: "Vérifier les conditions d'entrée à Hong Kong", date: "2026-12-15", cat: "papiers", note: "" },
   { id: "r3", titre: "Assurance voyage (santé + rapatriement, 3 personnes)", date: "2026-12-20", cat: "papiers", note: "" },
   { id: "r4", titre: "Billet de sortie des Philippines", date: "2026-12-24", cat: "papiers", note: "Sortie envisagée vers le Vietnam ~22 janv. Option : réservation temporaire ou billet modifiable." },

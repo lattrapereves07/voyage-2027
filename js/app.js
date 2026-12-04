@@ -188,19 +188,24 @@
 
   // ---------- Page Accueil / dashboard ----------
   const SCENE = `<svg class="scene" viewBox="0 0 390 300" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
-    <defs><linearGradient id="gCiel" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffd8a8"/><stop offset="1" stop-color="#ff9e7a"/></linearGradient>
-    <linearGradient id="gMer" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#14a3b0"/><stop offset="1" stop-color="#0b7a8a"/></linearGradient></defs>
-    <rect width="390" height="300" fill="url(#gCiel)"/>
-    <circle cx="300" cy="112" r="74" fill="#ffb627" opacity=".18"/><circle cx="300" cy="112" r="52" fill="#ffb627"/>
-    <path d="M0 176 C 60 160, 120 166, 180 174 S 300 184, 390 166 V300 H0Z" fill="#0f8e9c"/>
-    <path d="M170 176 c20 -40 70 -48 104 -30 c18 10 30 22 40 34z" fill="#2fa36b"/><path d="M196 176 c18 -22 52 -30 82 -18" fill="none" stroke="#1d7d4f" stroke-width="3"/>
-    <g transform="translate(252 166)"><path d="M0 0 C -2 -30, 4 -56, 14 -76" stroke="#7a4a25" stroke-width="5" fill="none" stroke-linecap="round"/>
-     <g fill="#1d7d4f" transform="translate(14 -76)"><path d="M0 0 c-20 -10 -38 -4 -48 10 c16 -6 32 -6 48 -10z"/><path d="M0 0 c18 -14 38 -12 50 2 c-16 -4 -34 -2 -50 -2z"/><path d="M0 0 c-4 -18 6 -32 20 -38 c-8 12 -12 24 -20 38z"/><path d="M0 0 c-16 4 -26 18 -26 34 c6 -14 14 -24 26 -34z"/><path d="M0 0 c14 6 24 20 22 36 c-6 -14 -12 -24 -22 -36z"/></g></g>
-    <path d="M0 202 C 80 188, 160 212, 240 200 S 340 190, 390 202 V300 H0Z" fill="url(#gMer)"/>
-    <g fill="none" stroke="#bff1f0" stroke-width="2.5" stroke-linecap="round" opacity=".7"><path d="M40 230 q10 -6 20 0 t20 0"/><path d="M300 242 q10 -6 20 0 t20 0"/><path d="M150 268 q10 -6 20 0 t20 0"/></g>
-    <g transform="translate(110 216)"><g class="bateau"><path d="M-40 6 h86 l-10 12 h-66z" fill="#f2547d" stroke="#10262e" stroke-width="2.5" stroke-linejoin="round"/>
-     <path d="M-56 22 h112" stroke="#10262e" stroke-width="2.5" stroke-linecap="round"/><path d="M4 6 V-34 l28 34z" fill="#fff3df" stroke="#10262e" stroke-width="2.5" stroke-linejoin="round"/>
-     <circle cx="-14" cy="-2" r="6" fill="#10262e"/><circle cx="-26" cy="0" r="4" fill="#10262e"/><circle cx="-34" cy="2" r="3" fill="#10262e"/></g></g>
+    <defs><filter id="sPli" x="-10%" y="-10%" width="120%" height="130%"><feDropShadow dx="0" dy="2.5" stdDeviation="1.6" flood-color="#3a2a10" flood-opacity=".3"/></filter>
+    <filter id="sGrain" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency=".9" numOctaves="2" seed="5" result="n"/>
+    <feColorMatrix in="n" type="matrix" values="0 0 0 0 .4  0 0 0 0 .32  0 0 0 0 .2  0 0 0 .22 0" result="g"/><feComposite in="g" in2="SourceAlpha" operator="in" result="gg"/>
+    <feMerge><feMergeNode in="SourceGraphic"/><feMergeNode in="gg"/></feMerge></filter></defs>
+    <g filter="url(#sGrain)">
+    <rect width="390" height="300" fill="#ffd8a8"/>
+    <g filter="url(#sPli)"><path d="M0 120 C 70 100, 120 128, 190 112 S 320 96, 390 116 V300 H0Z" fill="#ffc48f"/></g>
+    <g filter="url(#sPli)">${Array.from({ length: 12 }, (_, i) => `<path d="M295 52 l5 -16 l5 16z" transform="rotate(${i * 30} 300 112)" fill="#e8642c"/>`).join("")}
+     <circle cx="300" cy="112" r="50" fill="#f2b632"/><path d="M250 112 a50 50 0 0 0 100 0z" fill="#e8962c"/></g>
+    <g filter="url(#sPli)"><path d="M0 176 C 60 160, 120 166, 180 174 S 300 184, 390 166 V300 H0Z" fill="#7fc4d8"/></g>
+    <g filter="url(#sPli)"><path d="M168 178 a58 44 0 0 1 116 0z" fill="#2a9d6f"/><path d="M214 178 a40 30 0 0 1 80 0z" fill="#7fb86e"/></g>
+    <g filter="url(#sPli)" transform="translate(252 170)">${Array.from({ length: 5 }, (_, i) => `<path d="M${-6 + i * 2} ${-i * 15} h12 l-1 -15 h-10z" fill="${i % 2 ? "#a0673a" : "#c58a4f"}"/>`).join("")}
+     <g transform="translate(10 -76)"><path d="M0 0 a26 26 0 0 0 -52 0z" fill="#1f7a5a" transform="rotate(-25)"/><path d="M0 0 a26 26 0 0 1 52 0z" fill="#2a9d6f" transform="rotate(25)"/><path d="M0 0 a18 18 0 0 1 0 -36z" fill="#3dbb7d" transform="rotate(30)"/><circle cx="-4" cy="6" r="5" fill="#6b4226"/><circle cx="6" cy="6" r="5" fill="#6b4226"/></g></g>
+    <g filter="url(#sPli)"><path d="M0 202 C 80 188, 160 212, 240 200 S 340 190, 390 202 V300 H0Z" fill="#1d7f9c"/></g>
+    <g filter="url(#sPli)"><path d="M0 240 C 90 228, 170 248, 260 236 S 350 230, 390 240 V300 H0Z" fill="#0b6f86"/></g>
+    <g transform="translate(110 222)"><g class="bateau" filter="url(#sPli)"><path d="M4 6 V-44 l34 50z" fill="#f4ead2"/><path d="M0 -36 V6 h-26z" fill="#e8642c"/>
+     <path d="M-44 10 h92 l-14 20 h-64z" fill="#f2547d"/><circle cx="2" cy="20" r="4.5" fill="#f2b632"/></g></g>
+    </g>
   </svg>`;
 
   function pageAccueil() {
@@ -274,12 +279,12 @@
       const [x, y] = xy(c);
       const date = !!e.du;
       const nom = e.lieu.replace(/ \(.*\)/, "");
-      const ile = `<ellipse cx="${x}" cy="${y + 2}" rx="${date ? 11 : 8}" ry="${date ? 7 : 5}" fill="#fff3df" opacity="${date ? 1 : .55}"/>`;
+      const ile = `<ellipse cx="${x}" cy="${y + 2}" rx="${date ? 11 : 8}" ry="${date ? 7 : 5}" fill="#f4dca5" opacity="${date ? 1 : .6}" filter="url(#cPli)"/>`;
       const label = vus.has(e.lieu) ? "" : `<text x="${x + 13}" y="${y + 5}" class="lbl">${esc(nom)}</text>`;
       vus.add(e.lieu);
-      return ile + (date ? `<circle cx="${x}" cy="${y}" r="5" fill="#f2547d" stroke="#10262e" stroke-width="2"/>` : `<circle cx="${x}" cy="${y}" r="4" fill="none" stroke="#10262e" stroke-width="1.8"/>`) + label;
+      return ile + (date ? `<circle cx="${x}" cy="${y}" r="5.5" fill="#f2547d" stroke="#fff" stroke-width="2" filter="url(#cPli)"/>` : `<circle cx="${x}" cy="${y}" r="4" fill="none" stroke="#10262e" stroke-width="1.8"/>`) + label;
     }).join("");
-    return `<svg class="carte-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="Carte des étapes"><rect width="${W}" height="${H}" fill="#0f8e9c"/>${vagues}${trace}${points}</svg>`;
+    return `<svg class="carte-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="Carte des étapes"><defs><filter id="cPli" x="-30%" y="-30%" width="160%" height="160%"><feDropShadow dx="0" dy="1.5" stdDeviation="1" flood-color="#06323c" flood-opacity=".45"/></filter></defs><rect width="${W}" height="${H}" fill="#1d7f9c"/>${vagues}${trace}${points}</svg>`;
   }
 
   // ---------- Page Langues ----------
@@ -651,7 +656,7 @@
   };
 
   // ---------- Hors ligne ----------
-  const VERSION = "0.3.0";
+  const VERSION = "0.4.0";
   const majReseau = () => { $("#horsLigne").hidden = navigator.onLine; };
   window.addEventListener("online", majReseau); window.addEventListener("offline", majReseau); majReseau();
   if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});

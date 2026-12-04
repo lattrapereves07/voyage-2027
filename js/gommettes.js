@@ -1,42 +1,133 @@
-// Dessins à gommettes : une scène = un fond + des gommettes (emoji) posées dessus.
-// Format : { fond: "plage", items: [{ e: "🐢", x: 150, y: 120, s: 1, r: 0 }] } dans un cadre 300 × 200.
-window.GOMMETTES = {
-  W: 300, H: 200,
-  fonds: {
-    ciel:   { nom: "Ciel", svg: '<rect width="300" height="200" fill="#bfe3f5"/><rect y="150" width="300" height="50" fill="#a6d98b"/>' },
-    plage:  { nom: "Plage", svg: '<rect width="300" height="200" fill="#bfe8f7"/><rect y="105" width="300" height="50" fill="#38a3c8"/><path d="M0 150 Q150 130 300 150 V200 H0Z" fill="#f4dca5"/>' },
-    mer:    { nom: "Sous l'eau", svg: '<rect width="300" height="200" fill="#2a8fb8"/><rect y="170" width="300" height="30" fill="#e8d29a"/>' },
-    jungle: { nom: "Jungle", svg: '<rect width="300" height="200" fill="#cdeccd"/><path d="M0 200 Q60 120 120 200Z M90 200 Q170 90 240 200Z M200 200 Q260 130 300 170 V200Z" fill="#5aa469"/>' },
-    nuit:   { nom: "Nuit", svg: '<rect width="300" height="200" fill="#1d2b4f"/><rect y="160" width="300" height="40" fill="#2c3e64"/>' },
-    ville:  { nom: "Ville", svg: '<rect width="300" height="200" fill="#ffe3c4"/><path d="M0 200 V120 H40 V90 H70 V130 H110 V70 H150 V120 H190 V100 H230 V140 H270 V110 H300 V200Z" fill="#c9b2a0"/>' },
-    papier: { nom: "Papier", svg: '<rect width="300" height="200" fill="#fffaf0"/>' }
-  },
-  palette: [
-    ["🌴", "🌺", "🌊", "☀️", "🌙", "⭐", "☁️", "🌈", "🌋", "⛰️", "🏝️", "🌾"],
-    ["🐢", "🐠", "🐬", "🦀", "🐙", "🐓", "🐃", "🐐", "🐕", "🐈", "🦋", "🐒"],
-    ["👨", "👩", "👦", "👶", "🧒", "👵", "👴", "🙋", "❤️", "😀", "😴", "🤩"],
-    ["✈️", "⛴️", "🛺", "🚌", "🛵", "🚲", "🎒", "⛺", "🏠", "🛕", "⛪", "🏮"],
-    ["🥭", "🍌", "🥥", "🍚", "🍜", "🍤", "🍉", "🍦", "🧃", "🎈", "🪁", "🎁"]
-  ],
-  n: 0,
-  // Détour blanc + ombre douce, comme une vraie gommette découpée
-  filtre(id) {
-    return `<filter id="${id}" x="-30%" y="-30%" width="160%" height="160%">
-      <feMorphology in="SourceAlpha" operator="dilate" radius="3" result="d"/>
-      <feFlood flood-color="#fff"/><feComposite in2="d" operator="in" result="blanc"/>
-      <feGaussianBlur in="d" stdDeviation="1.6" result="flou"/><feOffset in="flou" dx="1" dy="2.2" result="o"/>
-      <feFlood flood-color="#10262e" flood-opacity=".35"/><feComposite in2="o" operator="in" result="ombre"/>
-      <feMerge><feMergeNode in="ombre"/><feMergeNode in="blanc"/><feMergeNode in="SourceGraphic"/></feMerge></filter>`;
-  },
-  rendre(scene, classe = "", sel = -1) {
-    if (!scene || !scene.items) return "";
-    const id = "detour" + (++this.n);
-    const f = (this.fonds[scene.fond] || this.fonds.papier).svg;
-    const items = scene.items.map((it, i) => {
-      const t = Math.round(34 * (it.s || 1));
-      const anneau = i === sel ? `<circle cx="${it.x}" cy="${it.y}" r="${t * .75}" fill="none" stroke="#f2547d" stroke-width="2.5" stroke-dasharray="5 5" pointer-events="none"/>` : "";
-      return `${anneau}<text data-g="${i}" x="${it.x}" y="${it.y}" font-size="${t}" text-anchor="middle" dominant-baseline="central" transform="rotate(${it.r || 0} ${it.x} ${it.y})" filter="url(#${id})" style="cursor:grab;user-select:none">${it.e}</text>`;
-    }).join("");
-    return `<svg class="${classe}" viewBox="0 0 ${this.W} ${this.H}" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Dessin à gommettes"><defs>${this.filtre(id)}</defs>${f}${items}</svg>`;
-  }
-};
+// Dessins à gommettes : une scène = un fond + des gommettes posées dessus.
+// Format : { fond: "plage", items: [{ e: "d:tortue" ou "🐢", x: 150, y: 120, s: 1, r: 0 }] } dans un cadre 300 × 200.
+// Style « formes simples » en papier découpé : ronds, triangles, carrés, couleurs rétro, détour blanc, des sourires partout.
+(() => {
+  const K = { or: "#e8642c", mo: "#f2b632", oc: "#e8962c", te: "#1d5f7a", ci: "#7fc4d8", ve: "#2a9d6f", vc: "#7fb86e", cr: "#f4ead2",
+    co: "#e86a5c", ro: "#f2547d", br: "#a0673a", bf: "#6b4226", en: "#10262e", pe: "#f0c49a", pf: "#c98a5a", gr: "#8c8a86", bl: "#fffdf7" };
+  const R = (n, f) => Array.from({ length: n }, (_, i) => f(i)).join("");
+  // Visage souriant : yeux, sourire, joues
+  const yeux = (x, y, e = 7, r = 2.6) => `<circle cx="${x - e}" cy="${y}" r="${r}" fill="${K.en}"/><circle cx="${x + e}" cy="${y}" r="${r}" fill="${K.en}"/>`;
+  const sourire = (x, y, w = 9) => `<path d="M${x - w / 2} ${y} q${w / 2} ${w * .65} ${w} 0" fill="none" stroke="${K.en}" stroke-width="2.4" stroke-linecap="round"/>`;
+  const joues = (x, y, e = 12, r = 3.6) => `<circle cx="${x - e}" cy="${y}" r="${r}" fill="${K.co}" opacity=".75"/><circle cx="${x + e}" cy="${y}" r="${r}" fill="${K.co}" opacity=".75"/>`;
+  const visage = (x, y, e = 7, s = 1) => yeux(x, y, e * s, 2.6 * s) + joues(x, y + 6 * s, e * s + 5 * s, 3.4 * s) + sourire(x, y + 6 * s, 9 * s);
+  const dodo = (x, y, e = 7) => `<path d="M${x - e - 3} ${y} q3 3 6 0 M${x + e - 3} ${y} q3 3 6 0" fill="none" stroke="${K.en}" stroke-width="2.2" stroke-linecap="round"/>` + joues(x, y + 6, e + 5) + sourire(x, y + 7, 7);
+  const c = (s) => `<g class="c">${s}</g>`; // couches de papier (chacune a une petite ombre)
+
+  const dessins = {
+    // ---- Nature
+    soleil: { nom: "Soleil", svg: c(R(12, (i) => `<path d="M45 22 l5 -16 l5 16z" transform="rotate(${i * 30} 50 50)" fill="${K.or}"/>`) + `<circle cx="50" cy="50" r="26" fill="${K.mo}"/><path d="M24 50 a26 26 0 0 0 52 0z" fill="${K.oc}"/>`) + visage(50, 46, 8) },
+    lune: { nom: "Lune", svg: c(`<circle cx="50" cy="50" r="34" fill="${K.cr}"/><circle cx="34" cy="34" r="6" fill="#e6d8b8"/><circle cx="68" cy="66" r="8" fill="#e6d8b8"/><circle cx="70" cy="36" r="4" fill="#e6d8b8"/>`) + dodo(50, 48, 9) },
+    etoile: { nom: "Étoile", svg: c(`<path d="M50 6 L61 37 L94 38 L68 58 L77 90 L50 71 L23 90 L32 58 L6 38 L39 37z" fill="${K.mo}"/><path d="M50 6 L61 37 L94 38 L68 58 L50 50z" fill="${K.oc}"/>`) },
+    nuage: { nom: "Nuage", svg: c(`<rect x="12" y="50" width="76" height="24" rx="12" fill="${K.bl}"/><circle cx="36" cy="50" r="18" fill="${K.bl}"/><circle cx="60" cy="44" r="22" fill="${K.bl}"/>`) + visage(50, 54, 7, .9) },
+    arcenciel: { nom: "Arc-en-ciel", svg: c([K.co, K.mo, K.vc, K.ci].map((col, i) => `<path d="M${8 + i * 8} 74 a${42 - i * 8} ${42 - i * 8} 0 0 1 ${84 - i * 16} 0z" fill="${col}"/>`).join("") + `<path d="M40 74 a10 10 0 0 1 20 0z" fill="${K.bl}"/><circle cx="16" cy="76" r="11" fill="${K.bl}"/><circle cx="84" cy="76" r="11" fill="${K.bl}"/>`) },
+    palmier: { nom: "Palmier", svg: c(R(5, (i) => `<path d="M${44 + i * 1.5} ${98 - i * 13} h12 l-1 -13 h-10z" fill="${i % 2 ? K.br : "#c58a4f"}"/>`) + `<path d="M56 30 a26 26 0 0 0 -52 0z" fill="#1f7a5a" transform="rotate(-25 56 30)"/><path d="M56 30 a26 26 0 0 1 52 0z" fill="${K.ve}" transform="rotate(25 56 30)"/><path d="M56 30 a18 18 0 0 1 0 -36z" fill="#3dbb7d" transform="rotate(30 56 30)"/><circle cx="52" cy="36" r="5" fill="${K.bf}"/><circle cx="62" cy="36" r="5" fill="${K.bf}"/>`) },
+    fleur: { nom: "Fleur", svg: c(R(5, (i) => `<circle cx="50" cy="26" r="18" fill="${i % 2 ? K.ro : K.co}" transform="rotate(${i * 72} 50 50)"/>`) + `<circle cx="50" cy="50" r="13" fill="${K.mo}"/>`) + visage(50, 47, 5, .8) },
+    volcan: { nom: "Volcan", svg: c(`<circle cx="40" cy="14" r="8" fill="#d8d2c8"/><circle cx="54" cy="8" r="6" fill="#e6e0d6"/><path d="M8 92 L38 30 H62 L92 92z" fill="${K.br}"/><path d="M38 30 H62 L68 42 L58 50 L50 42 L42 52 L32 42z" fill="${K.or}"/><path d="M50 30 L92 92 H70z" fill="${K.bf}" opacity=".5"/>`) },
+    ile: { nom: "Île", svg: c(`<rect x="0" y="70" width="100" height="24" rx="4" fill="${K.ci}"/><path d="M14 74 a36 30 0 0 1 72 0z" fill="#f4dca5"/><rect x="47" y="30" width="6" height="34" fill="${K.br}"/><path d="M50 32 a16 16 0 0 0 -30 0z M50 32 a16 16 0 0 1 30 0z" fill="${K.ve}"/>`) },
+    vague: { nom: "Vague", svg: c(`<path d="M6 80 a30 30 0 0 1 60 0z" fill="${K.te}"/><path d="M34 80 a30 30 0 0 1 60 0z" fill="#2f7f9c"/><path d="M40 60 a18 18 0 0 1 36 0 a9 9 0 0 0 -18 0z" fill="${K.ci}"/><rect x="2" y="78" width="96" height="10" rx="5" fill="${K.ci}"/>`) },
+    arbre: { nom: "Arbre", svg: c(`<rect x="44" y="56" width="12" height="38" fill="${K.br}"/><circle cx="50" cy="40" r="30" fill="${K.ve}"/><circle cx="62" cy="30" r="14" fill="${K.vc}"/>`) },
+    coquillage: { nom: "Coquillage", svg: c(`<path d="M10 70 a40 40 0 0 1 80 0z" fill="${K.co}"/>${R(4, (i) => `<path d="M50 70 L${22 + i * 19} 34" stroke="${K.cr}" stroke-width="4"/>`)}<path d="M38 70 h24 l-4 14 h-16z" fill="${K.ro}"/>`) },
+
+    // ---- Animaux (tous souriants)
+    tortue: { nom: "Tortue", svg: c(`<circle cx="84" cy="60" r="11" fill="${K.vc}"/><rect x="16" y="64" width="16" height="16" rx="4" fill="${K.vc}"/><rect x="62" y="64" width="16" height="16" rx="4" fill="${K.vc}"/><path d="M6 70 a40 40 0 0 1 80 0z" fill="${K.ve}"/><path d="M26 70 l10 -18 l10 18z M46 70 l10 -18 l10 18z M36 52 l10 -18 l10 18z" fill="${K.mo}"/>`) + yeux(84, 57, 4, 2) + sourire(85, 63, 6) },
+    poisson: { nom: "Poisson", svg: c(`<path d="M70 50 L96 30 V70z" fill="${K.or}"/><path d="M6 50 L40 20 L76 50 L40 80z" fill="${K.mo}"/><path d="M40 20 L52 30 V70 L40 80z" fill="${K.oc}"/><path d="M40 20 L50 6 L56 34z" fill="${K.or}"/>`) + `<circle cx="26" cy="45" r="3.2" fill="${K.en}"/>` + joues(30, 54, 0, 3.4) + sourire(19, 55, 7) },
+    crabe: { nom: "Crabe", svg: c(`<path d="M16 70 l-10 12 M22 74 l-8 14 M84 70 l10 12 M78 74 l8 14" stroke="${K.co}" stroke-width="5" stroke-linecap="round"/><circle cx="14" cy="34" r="12" fill="${K.co}"/><circle cx="86" cy="34" r="12" fill="${K.co}"/><path d="M8 30 l10 4 l-10 4z M92 30 l-10 4 l10 4z" fill="${K.bl}"/><path d="M14 72 a36 30 0 0 1 72 0z" fill="${K.or}"/><rect x="36" y="32" width="4" height="14" fill="${K.or}"/><rect x="60" y="32" width="4" height="14" fill="${K.or}"/><circle cx="38" cy="30" r="7" fill="${K.bl}"/><circle cx="62" cy="30" r="7" fill="${K.bl}"/>`) + yeux(50, 30, 12, 3) + joues(50, 62, 14) + sourire(50, 60, 10) },
+    dauphin: { nom: "Dauphin", svg: c(`<path d="M80 54 L98 40 L94 64z" fill="${K.te}"/><path d="M44 30 L56 12 L62 34z" fill="${K.te}"/><path d="M8 56 C 14 32, 50 22, 84 50 C 60 72, 26 74, 8 56z" fill="#3a8fb0"/><path d="M8 56 C 26 74, 60 72, 84 50 C 60 62, 30 64, 8 56z" fill="${K.ci}"/><path d="M40 60 L34 78 L52 64z" fill="${K.te}"/>`) + `<circle cx="28" cy="46" r="3" fill="${K.en}"/>` + sourire(18, 55, 8) + `<circle cx="32" cy="55" r="3.4" fill="${K.co}" opacity=".75"/>` },
+    pieuvre: { nom: "Pieuvre", svg: c(R(4, (i) => `<rect x="${16 + i * 18}" y="50" width="14" height="${38 - (i % 2) * 8}" rx="7" fill="${i % 2 ? K.ro : K.co}"/>`) + `<path d="M14 62 a36 40 0 0 1 72 0z" fill="${K.ro}"/>`) + visage(50, 42, 10, 1.1) },
+    coq: { nom: "Coq", svg: c(`<path d="M70 50 L96 22 L92 48 L98 60z" fill="${K.te}"/><path d="M72 54 L90 34 L88 64z" fill="${K.ve}"/><rect x="38" y="78" width="4" height="16" fill="${K.oc}"/><rect x="54" y="78" width="4" height="16" fill="${K.oc}"/><circle cx="48" cy="58" r="26" fill="${K.or}"/><circle cx="34" cy="30" r="16" fill="${K.or}"/><path d="M26 16 l4 -10 l4 8 l4 -8 l4 10z" fill="${K.co}"/><path d="M18 30 l-12 4 l12 4z" fill="${K.mo}"/><circle cx="22" cy="42" r="4" fill="${K.co}"/><path d="M40 60 a14 14 0 0 0 28 0z" fill="${K.oc}"/>`) + `<circle cx="30" cy="28" r="2.6" fill="${K.en}"/>` + sourire(30, 35, 6) },
+    buffle: { nom: "Buffle", svg: c(`<path d="M14 30 a16 16 0 0 1 22 -12 l-2 8 a10 10 0 0 0 -12 8z M86 30 a16 16 0 0 0 -22 -12 l2 8 a10 10 0 0 1 12 8z" fill="${K.cr}"/><ellipse cx="18" cy="42" rx="10" ry="6" fill="#6f6a66"/><ellipse cx="82" cy="42" rx="10" ry="6" fill="#6f6a66"/><rect x="24" y="22" width="52" height="64" rx="24" fill="${K.gr}"/><ellipse cx="50" cy="74" rx="20" ry="13" fill="#b9b2aa"/><circle cx="43" cy="72" r="2.6" fill="${K.en}"/><circle cx="57" cy="72" r="2.6" fill="${K.en}"/>`) + yeux(50, 46, 10, 3) + joues(50, 56, 17) + sourire(50, 79, 8) },
+    chien: { nom: "Chien", svg: c(`<rect x="12" y="24" width="18" height="38" rx="9" fill="${K.br}" transform="rotate(14 21 24)"/><rect x="70" y="24" width="18" height="38" rx="9" fill="${K.br}" transform="rotate(-14 79 24)"/><circle cx="50" cy="52" r="32" fill="${K.oc}"/><ellipse cx="50" cy="66" rx="16" ry="12" fill="${K.cr}"/><ellipse cx="50" cy="60" rx="6" ry="4.5" fill="${K.en}"/>`) + yeux(50, 44, 11, 3) + joues(50, 54, 20) + sourire(50, 67, 9) },
+    chat: { nom: "Chat", svg: c(`<path d="M20 44 L22 12 L46 30z M80 44 L78 12 L54 30z" fill="${K.mo}"/><path d="M26 36 L26 20 L40 30z M74 36 L74 20 L60 30z" fill="${K.co}"/><circle cx="50" cy="56" r="32" fill="${K.mo}"/><path d="M40 26 h20 l-4 12 h-12z" fill="${K.oc}"/><path d="M46 62 h8 l-4 4z" fill="${K.co}"/><path d="M14 60 h18 M14 68 l18 -3 M86 60 h-18 M86 68 l-18 -3" stroke="${K.en}" stroke-width="1.8" stroke-linecap="round"/>`) + yeux(50, 50, 11, 3) + joues(50, 62, 19) + sourire(50, 67, 9) },
+    papillon: { nom: "Papillon", svg: c(`<circle cx="30" cy="36" r="20" fill="${K.ro}"/><circle cx="70" cy="36" r="20" fill="${K.ro}"/><circle cx="34" cy="68" r="14" fill="${K.mo}"/><circle cx="66" cy="68" r="14" fill="${K.mo}"/><circle cx="30" cy="36" r="7" fill="${K.cr}"/><circle cx="70" cy="36" r="7" fill="${K.cr}"/><path d="M46 20 l-8 -14 M54 20 l8 -14" stroke="${K.en}" stroke-width="2.4" stroke-linecap="round"/><rect x="44" y="18" width="12" height="66" rx="6" fill="${K.te}"/>`) + yeux(50, 28, 3, 1.6) + sourire(50, 33, 5) },
+    singe: { nom: "Singe", svg: c(`<circle cx="18" cy="48" r="12" fill="${K.br}"/><circle cx="82" cy="48" r="12" fill="${K.br}"/><circle cx="18" cy="48" r="6" fill="${K.pe}"/><circle cx="82" cy="48" r="6" fill="${K.pe}"/><circle cx="50" cy="50" r="32" fill="${K.br}"/><path d="M26 54 a12 12 0 0 1 24 -10 a12 12 0 0 1 24 10 c0 16 -10 24 -24 24 c-14 0 -24 -8 -24 -24z" fill="${K.pe}"/>`) + yeux(50, 50, 9, 3) + joues(50, 62, 15) + sourire(50, 63, 11) },
+    oiseau: { nom: "Oiseau", svg: c(`<path d="M64 46 L96 30 L84 58z" fill="${K.te}"/><path d="M14 40 L2 46 L14 50z" fill="${K.mo}"/><rect x="36" y="76" width="4" height="14" fill="${K.oc}"/><rect x="50" y="76" width="4" height="14" fill="${K.oc}"/><circle cx="44" cy="50" r="30" fill="${K.ci}"/><path d="M40 56 a18 18 0 0 0 36 0z" fill="${K.te}"/>`) + `<circle cx="28" cy="42" r="3" fill="${K.en}"/>` + sourire(28, 50, 7) + `<circle cx="38" cy="52" r="3.4" fill="${K.co}" opacity=".75"/>` },
+
+    // ---- Famille et voyage (Louis peut demander d'ajuster cheveux, lunettes, barbe...)
+    papa: { nom: "Papa", svg: c(`<path d="M22 100 L28 64 H72 L78 100z" fill="${K.te}"/><path d="M42 64 h16 l-8 10z" fill="${K.bl}"/><circle cx="50" cy="38" r="24" fill="${K.pe}"/><path d="M26 36 a24 24 0 0 1 48 0 h-6 l-4 -8 l-6 6 l-8 -8 l-8 8 l-6 -6 l-4 8z" fill="${K.bf}"/>`) + visage(50, 42, 8) },
+    maman: { nom: "Maman", svg: c(`<circle cx="50" cy="38" r="30" fill="#5a3320"/><rect x="20" y="38" width="60" height="30" rx="6" fill="#5a3320"/><path d="M20 100 L36 62 H64 L80 100z" fill="${K.co}"/><circle cx="50" cy="40" r="23" fill="${K.pe}"/><path d="M27 38 a23 23 0 0 1 46 0 c-12 -2 -20 -8 -23 -16 c-4 8 -12 14 -23 16z" fill="#5a3320"/><circle cx="72" cy="22" r="6" fill="${K.mo}"/>`) + visage(50, 44, 8) },
+    isao: { nom: "Isao", svg: c(`<path d="M28 100 L34 70 H66 L72 100z" fill="${K.mo}"/><rect x="36" y="78" width="28" height="6" fill="${K.or}"/><circle cx="50" cy="44" r="28" fill="${K.pe}"/><path d="M22 42 a28 28 0 0 1 56 0 l-8 -4 l-6 6 l-6 -8 l-8 8 l-8 -8 l-6 8 l-6 -6z" fill="#2b1d18"/><path d="M48 16 l2 -10 l6 8z" fill="#2b1d18"/>`) + visage(50, 50, 9, 1.05) },
+    avion: { nom: "Avion", svg: c(`<path d="M40 50 L22 84 H34 L62 50z" fill="${K.te}"/><path d="M40 50 L22 16 H34 L62 50z" fill="#2f7f9c"/><rect x="6" y="40" width="86" height="20" rx="10" fill="${K.bl}"/><path d="M6 44 L0 26 H10 L20 42z" fill="${K.co}"/>${R(4, (i) => `<circle cx="${36 + i * 12}" cy="48" r="3.4" fill="${K.ci}"/>`)}<path d="M80 40 a10 10 0 0 1 12 10 h-12z" fill="${K.ci}"/>`) },
+    bateau: { nom: "Bateau", svg: c(`<path d="M50 6 L50 54 L86 54z" fill="${K.cr}"/><path d="M46 16 L46 54 L18 54z" fill="${K.or}"/><path d="M8 58 H92 L78 80 H22z" fill="${K.te}"/><circle cx="50" cy="69" r="5" fill="${K.mo}"/>`) },
+    tricycle: { nom: "Tricycle", svg: c(`<rect x="8" y="22" width="52" height="8" rx="3" fill="${K.co}"/><rect x="12" y="30" width="44" height="40" rx="4" fill="${K.mo}"/><rect x="18" y="36" width="32" height="16" rx="3" fill="${K.ci}"/><path d="M56 56 H84 L90 70 H56z" fill="${K.te}"/><path d="M76 56 L82 36 H90" stroke="${K.en}" stroke-width="4" fill="none" stroke-linecap="round"/><circle cx="26" cy="76" r="12" fill="${K.en}"/><circle cx="26" cy="76" r="5" fill="${K.cr}"/><circle cx="80" cy="76" r="12" fill="${K.en}"/><circle cx="80" cy="76" r="5" fill="${K.cr}"/>`) },
+    jeepney: { nom: "Jeepney", svg: c(`<rect x="4" y="26" width="92" height="10" rx="4" fill="${K.co}"/><rect x="6" y="36" width="88" height="34" rx="6" fill="${K.mo}"/><rect x="6" y="56" width="88" height="6" fill="${K.ro}"/>${R(4, (i) => `<rect x="${12 + i * 16}" y="40" width="12" height="12" rx="2" fill="${K.ci}"/>`)}<rect x="78" y="40" width="12" height="16" rx="2" fill="${K.ci}"/><path d="M88 22 l6 -10 l2 10z" fill="${K.te}"/><circle cx="26" cy="74" r="11" fill="${K.en}"/><circle cx="26" cy="74" r="4.5" fill="${K.cr}"/><circle cx="74" cy="74" r="11" fill="${K.en}"/><circle cx="74" cy="74" r="4.5" fill="${K.cr}"/>`) },
+    scooter: { nom: "Scooter", svg: c(`<path d="M28 64 H70 L78 44 H86" stroke="${K.te}" stroke-width="6" fill="none" stroke-linejoin="round" stroke-linecap="round"/><path d="M14 66 a16 16 0 0 1 32 -10 H60 V70 H14z" fill="${K.co}"/><rect x="22" y="44" width="28" height="9" rx="4.5" fill="${K.en}"/><path d="M80 38 h12" stroke="${K.en}" stroke-width="5" stroke-linecap="round"/><circle cx="24" cy="76" r="11" fill="${K.en}"/><circle cx="24" cy="76" r="4.5" fill="${K.cr}"/><circle cx="80" cy="76" r="11" fill="${K.en}"/><circle cx="80" cy="76" r="4.5" fill="${K.cr}"/>`) },
+    sac: { nom: "Sac à dos", svg: c(`<path d="M34 24 a16 16 0 0 1 32 0" fill="none" stroke="${K.bf}" stroke-width="6"/><rect x="20" y="22" width="60" height="72" rx="18" fill="${K.or}"/><path d="M20 40 a30 30 0 0 1 60 0 v6 H20z" fill="${K.oc}"/><rect x="32" y="60" width="36" height="24" rx="6" fill="${K.mo}"/><circle cx="50" cy="48" r="4" fill="${K.cr}"/>`) },
+    tente: { nom: "Tente", svg: c(`<path d="M50 10 L94 88 H6z" fill="${K.ve}"/><path d="M50 10 L94 88 H72z" fill="#1f7a5a"/><path d="M50 46 L64 88 H36z" fill="${K.mo}"/><path d="M50 10 V2" stroke="${K.bf}" stroke-width="4"/><path d="M50 2 l14 5 l-14 5z" fill="${K.co}"/>`) },
+    maison: { nom: "Maison", svg: c(`${R(4, (i) => `<rect x="${20 + i * 18}" y="70" width="6" height="26" fill="${K.br}"/>`)}<rect x="16" y="44" width="68" height="30" fill="#d9b071"/><path d="M6 46 L50 10 L94 46z" fill="${K.oc}"/><path d="M50 10 L94 46 H76z" fill="${K.br}" opacity=".5"/><rect x="44" y="52" width="14" height="22" fill="${K.bf}"/><rect x="24" y="52" width="12" height="10" fill="${K.ci}"/><rect x="66" y="52" width="12" height="10" fill="${K.ci}"/>`) },
+    temple: { nom: "Temple", svg: c(`<rect x="22" y="68" width="56" height="26" fill="${K.co}"/><rect x="44" y="76" width="12" height="18" rx="6" fill="${K.bf}"/><path d="M8 70 L22 56 H78 L92 70z" fill="${K.te}"/><rect x="30" y="44" width="40" height="14" fill="${K.co}"/><path d="M18 46 L30 34 H70 L82 46z" fill="${K.te}"/><path d="M32 36 L50 8 L68 36z" fill="${K.mo}"/>`) },
+    lanterne: { nom: "Lanterne", svg: c(`<path d="M50 2 V12" stroke="${K.en}" stroke-width="3"/><rect x="36" y="12" width="28" height="8" rx="2" fill="${K.mo}"/><ellipse cx="50" cy="48" rx="32" ry="30" fill="${K.co}"/><path d="M34 22 a16 30 0 0 0 0 52 M66 22 a16 30 0 0 1 0 52 M50 18 V78" stroke="#c44a3c" stroke-width="2.4" fill="none"/><rect x="36" y="76" width="28" height="8" rx="2" fill="${K.mo}"/><path d="M50 84 V98 M44 86 l-2 12 M56 86 l2 12" stroke="${K.mo}" stroke-width="3" stroke-linecap="round"/>`) },
+    coeur: { nom: "Cœur", svg: c(`<path d="M50 88 L12 48 a20 20 0 0 1 38 -22 a20 20 0 0 1 38 22z" fill="${K.ro}"/><path d="M50 26 a20 20 0 0 1 38 22 L50 88z" fill="${K.co}"/>`) },
+
+    // ---- Miam
+    mangue: { nom: "Mangue", svg: c(`<circle cx="50" cy="56" r="34" fill="${K.mo}"/><path d="M50 22 a34 34 0 0 1 34 34 h-34z" fill="${K.oc}"/><path d="M50 22 C 50 8, 66 2, 80 6 C 76 18, 64 24, 50 22z" fill="${K.ve}"/>`) + visage(50, 56, 9) },
+    banane: { nom: "Banane", svg: c(`<path d="M14 30 C 12 70, 50 92, 88 70 C 60 76, 30 62, 26 26z" fill="${K.mo}"/><path d="M14 30 l-2 -10 l12 -2 l2 8z" fill="${K.bf}"/><path d="M26 26 C 30 62, 60 76, 88 70 C 64 70, 40 58, 26 26z" fill="${K.oc}"/>`) + yeux(42, 64, 5, 2.2) + sourire(44, 70, 7) },
+    coco: { nom: "Coco", svg: c(`<circle cx="50" cy="52" r="36" fill="${K.br}"/><path d="M14 52 a36 36 0 0 0 72 0z" fill="${K.bl}"/><path d="M22 52 a28 28 0 0 0 56 0z" fill="#f6f1e4"/><rect x="58" y="6" width="6" height="40" rx="3" fill="${K.ro}" transform="rotate(16 61 26)"/>`) + yeux(50, 34, 10, 2.6) + sourire(50, 40, 8) },
+    riz: { nom: "Bol de riz", svg: c(`<path d="M62 8 L84 46 M74 6 L92 44" stroke="${K.br}" stroke-width="4" stroke-linecap="round"/><path d="M18 50 a32 26 0 0 1 64 0z" fill="${K.bl}"/><path d="M10 50 H90 a40 36 0 0 1 -80 0z" fill="${K.te}"/><rect x="10" y="50" width="80" height="6" fill="${K.ci}"/><rect x="36" y="86" width="28" height="8" rx="3" fill="${K.te}"/>`) + visage(50, 66, 9) },
+    nouilles: { nom: "Nouilles", svg: c(`<path d="M30 50 C 26 30, 40 30, 36 14 M44 50 C 40 30, 54 30, 50 14 M58 50 C 54 30, 68 30, 64 14" stroke="${K.mo}" stroke-width="4" fill="none" stroke-linecap="round"/><path d="M10 50 H90 a40 36 0 0 1 -80 0z" fill="${K.co}"/><rect x="10" y="50" width="80" height="6" fill="${K.mo}"/><rect x="36" y="86" width="28" height="8" rx="3" fill="${K.co}"/>`) + visage(50, 66, 9) },
+    pasteque: { nom: "Pastèque", svg: c(`<path d="M4 40 a46 46 0 0 0 92 0z" fill="${K.ve}"/><path d="M12 40 a38 38 0 0 0 76 0z" fill="${K.cr}"/><path d="M16 40 a34 34 0 0 0 68 0z" fill="${K.co}"/>${[[30, 52], [44, 62], [60, 60], [70, 48]].map(([x, y]) => `<path d="M${x} ${y} l2 4 l-4 0z" fill="${K.en}"/>`).join("")}`) + yeux(50, 48, 8, 2.4) + sourire(50, 54, 7) },
+    glace: { nom: "Glace", svg: c(`<path d="M30 52 L50 98 L70 52z" fill="${K.oc}"/><path d="M36 62 L58 74 M40 74 L64 60" stroke="#c8761c" stroke-width="2"/><circle cx="50" cy="44" r="20" fill="${K.ro}"/><circle cx="38" cy="26" r="16" fill="${K.cr}"/><circle cx="62" cy="26" r="16" fill="${K.vc}"/>`) + yeux(50, 44, 7, 2.4) + sourire(50, 50, 7) },
+    ballon: { nom: "Ballon", svg: c(`<path d="M50 70 C 44 80, 56 86, 50 98" stroke="${K.en}" stroke-width="2" fill="none"/><path d="M46 70 h8 l-4 -6z" fill="${K.co}"/><ellipse cx="50" cy="38" rx="28" ry="32" fill="${K.co}"/><ellipse cx="40" cy="26" rx="6" ry="9" fill="#f59a8e"/>`) },
+    cerfvolant: { nom: "Cerf-volant", svg: c(`<path d="M50 92 C 60 82, 40 76, 52 66" stroke="${K.en}" stroke-width="2" fill="none"/><path d="M46 78 l-8 -4 v8z M54 86 l8 -4 v8z" fill="${K.ro}"/><path d="M50 4 L82 36 L50 66 L18 36z" fill="${K.mo}"/><path d="M50 4 L82 36 H50z M18 36 H50 V66z" fill="${K.te}"/>`) }
+  };
+
+  const EMOJI = ["🌺", "🌊", "🌈", "🏝️", "🐬", "🦀", "🐙", "🐓", "🐃", "🐕", "🐈", "🦋", "🐒", "🐘", "👨", "👩", "👦", "👶", "👵", "👴", "❤️", "😀", "😴", "🤩", "✈️", "⛴️", "🛺", "🚌", "🛵", "🚲", "🎒", "⛺", "🛕", "🏮", "🍜", "🍤", "🍉", "🍦", "🧃", "🎁"];
+
+  window.GOMMETTES = {
+    W: 300, H: 200, dessins,
+    fonds: {
+      plage:  { nom: "Plage", svg: `<rect width="300" height="200" fill="#cdeef5"/><g class="c"><path d="M0 100 q25 -8 50 0 t50 0 t50 0 t50 0 t50 0 t50 0 V200 H0z" fill="#7fd0d8"/><path d="M0 118 q25 -8 50 0 t50 0 t50 0 t50 0 t50 0 t50 0 V200 H0z" fill="#38a3c8"/><path d="M0 152 C 80 136, 200 138, 300 150 V200 H0z" fill="#f4dca5"/></g>` },
+      ciel:   { nom: "Ciel", svg: `<rect width="300" height="200" fill="#bfe3f5"/><g class="c"><path d="M0 160 C 70 140, 140 150, 180 158 S 260 140, 300 150 V200 H0z" fill="#a6d98b"/><path d="M0 176 C 90 164, 200 170, 300 168 V200 H0z" fill="#7fb86e"/></g>` },
+      mer:    { nom: "Sous l'eau", svg: `<rect width="300" height="200" fill="#3a9cc0"/><g class="c"><path d="M0 0 H300 V30 q-25 8 -50 0 t-50 0 t-50 0 t-50 0 t-50 0 t-50 0z" fill="#7fc4d8"/><path d="M0 176 C 60 160, 140 172, 200 166 S 270 160, 300 170 V200 H0z" fill="#e8d29a"/></g>` },
+      jungle: { nom: "Jungle", svg: `<rect width="300" height="200" fill="#dff1d6"/><g class="c"><path d="M0 200 a60 80 0 0 1 120 0z" fill="#7fb86e"/><path d="M90 200 a75 110 0 0 1 150 0z" fill="#2a9d6f"/><path d="M200 200 a60 70 0 0 1 120 0z" fill="#5aa469"/></g>` },
+      nuit:   { nom: "Nuit", svg: `<rect width="300" height="200" fill="#1d2b4f"/><g fill="#f4ead2">${[[30, 30], [80, 60], [140, 22], [210, 50], [260, 26], [180, 90], [40, 100]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="1.8"/>`).join("")}</g><g class="c"><path d="M0 160 C 80 146, 200 150, 300 158 V200 H0z" fill="#2c3e64"/></g>` },
+      ville:  { nom: "Ville", svg: `<rect width="300" height="200" fill="#ffe3c4"/><g class="c"><path d="M0 200 V120 H40 V90 H70 V130 H110 V70 H150 V120 H190 V100 H230 V140 H270 V110 H300 V200Z" fill="#d9c2ae"/><path d="M0 200 V150 H60 V140 H130 V160 H200 V145 H300 V200Z" fill="#b99c86"/></g>` },
+      papier: { nom: "Papier", svg: '<rect width="300" height="200" fill="#fdf8ef"/>' }
+    },
+    // Onglets de la palette : [libellé (une gommette), liste]
+    palette: [
+      ["d:soleil", ["d:soleil", "d:lune", "d:etoile", "d:nuage", "d:arcenciel", "d:palmier", "d:fleur", "d:arbre", "d:volcan", "d:ile", "d:vague", "d:coquillage"]],
+      ["d:tortue", ["d:tortue", "d:poisson", "d:crabe", "d:dauphin", "d:pieuvre", "d:coq", "d:buffle", "d:chien", "d:chat", "d:papillon", "d:singe", "d:oiseau"]],
+      ["d:isao", ["d:papa", "d:maman", "d:isao", "d:coeur", "d:avion", "d:bateau", "d:tricycle", "d:jeepney", "d:scooter", "d:sac", "d:tente", "d:maison", "d:temple", "d:lanterne"]],
+      ["d:mangue", ["d:mangue", "d:banane", "d:coco", "d:riz", "d:nouilles", "d:pasteque", "d:glace", "d:ballon", "d:cerfvolant"]],
+      ["😀", EMOJI]
+    ],
+    n: 0,
+    estDessin: (e) => typeof e === "string" && e.startsWith("d:") && !!dessins[e.slice(2)],
+    // Petite vignette pour les boutons de la palette
+    mini(e) {
+      return this.estDessin(e) ? `<svg viewBox="-8 -8 116 116" aria-label="${dessins[e.slice(2)].nom}">${dessins[e.slice(2)].svg}</svg>` : e;
+    },
+    // Détour blanc + ombre douce + grain de papier ; « pli » = petite ombre entre les couches de papier
+    filtres(id) {
+      return `<filter id="${id}" x="-30%" y="-30%" width="160%" height="160%">
+        <feMorphology in="SourceAlpha" operator="dilate" radius="3" result="d"/>
+        <feFlood flood-color="#fff"/><feComposite in2="d" operator="in" result="blanc"/>
+        <feGaussianBlur in="d" stdDeviation="1.6" result="flou"/><feOffset in="flou" dx="1" dy="2.2" result="o"/>
+        <feFlood flood-color="#3a2a10" flood-opacity=".35"/><feComposite in2="o" operator="in" result="ombre"/>
+        <feTurbulence type="fractalNoise" baseFrequency="1.3" numOctaves="2" seed="3" result="n"/>
+        <feColorMatrix in="n" type="matrix" values="0 0 0 0 .45  0 0 0 0 .38  0 0 0 0 .3  0 0 0 .2 0" result="g"/>
+        <feComposite in="g" in2="SourceAlpha" operator="in" result="gg"/>
+        <feMerge><feMergeNode in="ombre"/><feMergeNode in="blanc"/><feMergeNode in="SourceGraphic"/><feMergeNode in="gg"/></feMerge></filter>
+        <filter id="${id}p" x="-20%" y="-20%" width="140%" height="140%"><feDropShadow dx=".8" dy="1.4" stdDeviation=".7" flood-color="#3a2a10" flood-opacity=".35"/></filter>`;
+    },
+    // Position d'une gommette (aussi utilisé pendant le glisser)
+    placer(el, it) {
+      if (el.tagName === "text") { el.setAttribute("x", it.x); el.setAttribute("y", it.y); el.setAttribute("transform", `rotate(${it.r || 0} ${it.x} ${it.y})`); }
+      else el.setAttribute("transform", `translate(${it.x} ${it.y}) rotate(${it.r || 0}) scale(${.5 * (it.s || 1)}) translate(-50 -50)`);
+    },
+    rendre(scene, classe = "", sel = -1) {
+      if (!scene || !scene.items) return "";
+      const id = "gm" + (++this.n);
+      const f = (this.fonds[scene.fond] || this.fonds.papier).svg;
+      const items = scene.items.map((it, i) => {
+        const t = Math.round(34 * (it.s || 1));
+        const anneau = i === sel ? `<circle cx="${it.x}" cy="${it.y}" r="${t * .78}" fill="none" stroke="#f2547d" stroke-width="2.5" stroke-dasharray="5 5" pointer-events="none"/>` : "";
+        const corps = this.estDessin(it.e)
+          ? `<g data-g="${i}" transform="translate(${it.x} ${it.y}) rotate(${it.r || 0}) scale(${.5 * (it.s || 1)}) translate(-50 -50)" filter="url(#${id})" style="cursor:grab"><rect x="-6" y="-6" width="112" height="112" fill="transparent"/>${dessins[it.e.slice(2)].svg}</g>`
+          : `<text data-g="${i}" x="${it.x}" y="${it.y}" font-size="${t}" text-anchor="middle" dominant-baseline="central" transform="rotate(${it.r || 0} ${it.x} ${it.y})" filter="url(#${id})" style="cursor:grab;user-select:none">${it.e}</text>`;
+        return anneau + corps;
+      }).join("");
+      return `<svg id="${id}s" class="${classe}" viewBox="0 0 ${this.W} ${this.H}" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Dessin à gommettes"><defs>${this.filtres(id)}</defs><style>#${id}s .c>*{filter:url(#${id}p)}</style>${f}${items}</svg>`;
+    }
+  };
+})();

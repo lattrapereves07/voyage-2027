@@ -359,8 +359,8 @@ window.CARNET_APP = (() => {
         <div class="atelier-fonds">${Object.entries(G.fonds).map(([k, f]) => `<button data-fond="${k}" class="${k === sc.fond ? "a" : ""}">${f.nom}</button>`).join("")}</div>
         <div class="atelier-scene"></div>
         <div class="atelier-outils"></div>
-        <div class="atelier-fonds">${G.palette.map((ligne, i) => `<button data-onglet="${i}" class="${i === onglet ? "a" : ""}">${ligne[0]}</button>`).join("")}</div>
-        <div class="atelier-palette">${G.palette[onglet].map((em) => `<button data-em="${em}">${em}</button>`).join("")}</div>`;
+        <div class="atelier-onglets">${G.palette.map(([lib], i) => `<button data-onglet="${i}" class="${i === onglet ? "a" : ""}">${G.mini(lib)}</button>`).join("")}</div>
+        <div class="atelier-palette">${G.palette[onglet][1].map((em) => `<button data-em="${em}" class="${G.estDessin(em) ? "dessin" : ""}">${G.mini(em)}</button>`).join("")}</div>`;
       dessin();
       $("#gAnn", o).onclick = () => o.remove();
       $("#gOk", o).onclick = () => { o.remove(); fini(sc); };
@@ -379,7 +379,7 @@ window.CARNET_APP = (() => {
         svg.querySelectorAll("circle[stroke-dasharray]").forEach((c) => c.remove());
         const t = svg.querySelector(`[data-g="${sel}"]`); if (!t) return;
         const it = sc.items[sel], c = document.createElementNS("http://www.w3.org/2000/svg", "circle");
-        Object.entries({ cx: it.x, cy: it.y, r: 34 * (it.s || 1) * .75, fill: "none", stroke: "#f2547d", "stroke-width": 2.5, "stroke-dasharray": "5 5", "pointer-events": "none" }).forEach(([k, v]) => c.setAttribute(k, v));
+        Object.entries({ cx: it.x, cy: it.y, r: 34 * (it.s || 1) * .78, fill: "none", stroke: "#f2547d", "stroke-width": 2.5, "stroke-dasharray": "5 5", "pointer-events": "none" }).forEach(([k, v]) => c.setAttribute(k, v));
         t.before(c);
       };
       svg.addEventListener("pointerdown", (ev) => {
@@ -394,8 +394,7 @@ window.CARNET_APP = (() => {
         if (!drag) return;
         const p = pt(ev), it = sc.items[sel];
         it.x = Math.round(Math.max(0, Math.min(G.W, p.x - drag.dx))); it.y = Math.round(Math.max(0, Math.min(G.H, p.y - drag.dy)));
-        drag.t.setAttribute("x", it.x); drag.t.setAttribute("y", it.y);
-        drag.t.setAttribute("transform", `rotate(${it.r} ${it.x} ${it.y})`);
+        G.placer(drag.t, it);
         const an = drag.t.previousElementSibling; if (an && an.tagName === "circle") { an.setAttribute("cx", it.x); an.setAttribute("cy", it.y); }
       });
       const fin = () => { drag = null; };

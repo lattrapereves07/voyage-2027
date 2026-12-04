@@ -23,7 +23,12 @@
   --rouge: #d9452f;
   --main: "Patrick Hand", "Comic Sans MS", cursive;
   --titre: Fredoka, "Nunito", system-ui, sans-serif;
-  --gomme: 3px 4px 0 var(--encre);
+  --gomme: 0 0 0 3px #fff, 0 3px 0 3px rgba(90,60,20,.10), 2px 7px 12px -2px rgba(58,42,16,.32);
+  --gomme-doux: 0 0 0 2.5px #fff, 1px 4px 8px -2px rgba(58,42,16,.28);
+  --grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .32 0 0 0 0 .24 0 0 0 0 .12 .55 0 0 0 -.18'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  --dechire-bas: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 14' preserveAspectRatio='none'%3E%3Cpath d='M0%200%20H200%20V8%20L195%203.0%20L190%2011.3%20L185%205.6%20L180%204.9%20L175%209.6%20L170%207.8%20L165%206.0%20L160%209.8%20L155%209.8%20L150%207.9%20L145%209.2%20L140%208.7%20L135%2010.4%20L130%205.2%20L125%206.4%20L120%209.4%20L115%209.3%20L110%203.5%20L105%209.2%20L100%207.2%20L95%2011.3%20L90%2010.3%20L85%204.1%20L80%207.6%20L75%2011.3%20L70%209.2%20L65%208.8%20L60%208.2%20L55%2011.2%20L50%2011.2%20L45%206.4%20L40%206.0%20L35%2010.5%20L30%206.0%20L25%204.4%20L20%205.7%20L15%206.9%20L10%205.7%20L5%2011.4%20L0%208.0%20Z'/%3E%3C/svg%3E");
+  --dechire-haut: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 14' preserveAspectRatio='none'%3E%3Cpath d='M0%2014%20H200%20V6%20L195%201.0%20L190%201.6%20L185%204.4%20L180%202.7%20L175%205.1%20L170%207.3%20L165%204.7%20L160%201.4%20L155%201.5%20L150%208.8%20L145%208.1%20L140%201.8%20L135%207.1%20L130%201.6%20L125%206.3%20L120%204.4%20L115%207.4%20L110%202.9%20L105%208.1%20L100%201.6%20L95%208.5%20L90%203.3%20L85%203.1%20L80%207.7%20L75%202.8%20L70%203.7%20L65%207.8%20L60%203.2%20L55%208.2%20L50%206.9%20L45%202.8%20L40%206.0%20L35%202.1%20L30%204.8%20L25%207.5%20L20%202.4%20L15%205.9%20L10%204.6%20L5%206.8%20L0%206%20Z'/%3E%3C/svg%3E");
+  --papier: #fdf8ef;
 }
 * { box-sizing: border-box; min-width: 0; }
 [hidden] { display: none !important; }
@@ -247,3 +252,61 @@ a.tel { color: var(--rouge); font: 700 1.2rem var(--titre); }
 .humeurs button { aspect-ratio: 1; font-size: 2.2rem; border: 2.5px solid transparent; background: #fff; border-radius: 18px; }
 .humeurs button.a { border-color: var(--encre); background: var(--mangue); box-shadow: 2px 3px 0 var(--encre); transform: rotate(-3deg); }
 .atelier .champ input, .atelier .champ textarea { background: #fff; }
+
+/* ================= Papier découpé =================
+   Chaque élément est un morceau de papier : grain, détour blanc, ombre douce, bords déchirés pour les bandeaux. */
+html, body { background: var(--grain), var(--papier); }
+.topbar { background: var(--grain), var(--lagon); padding-bottom: 1.6rem;
+  -webkit-mask: linear-gradient(#000 0 0) top / 100% calc(100% - 13px) no-repeat, var(--dechire-bas) bottom left / 200px 14px repeat-x;
+  mask: linear-gradient(#000 0 0) top / 100% calc(100% - 13px) no-repeat, var(--dechire-bas) bottom left / 200px 14px repeat-x; }
+.topbar::after { display: none; }
+.hors-ligne { background: var(--grain), var(--mangue); box-shadow: var(--gomme-doux); border-radius: 3px; }
+.tabbar { background: var(--grain), #f3e6cc; box-shadow: none; padding-top: 1rem;
+  -webkit-mask: linear-gradient(#000 0 0) bottom / 100% calc(100% - 13px) no-repeat, var(--dechire-haut) top left / 200px 14px repeat-x;
+  mask: linear-gradient(#000 0 0) bottom / 100% calc(100% - 13px) no-repeat, var(--dechire-haut) top left / 200px 14px repeat-x; }
+.tabbar a { color: rgba(16,38,46,.55); }
+.tabbar a.actif i { background: var(--grain), var(--lagon); box-shadow: 0 0 0 2.5px #fff, 1px 3px 5px rgba(58,42,16,.3); transform: rotate(-3deg); }
+
+.tuile { border: 0; background: var(--grain), var(--c); border-radius: 14px 18px 12px 20px; }
+.etiquette-mot { background: var(--grain), var(--hibiscus); box-shadow: var(--gomme); }
+.etiquette-mot::before { box-shadow: inset 0 0 0 2.5px rgba(16,38,46,.5); }
+.carte-svg { border: 0; box-shadow: var(--gomme); border-radius: 18px; }
+.pt { border-color: rgba(16,38,46,.6); }
+
+.bloc { background: var(--grain), var(--sable); box-shadow: 1px 4px 10px -4px rgba(58,42,16,.3); }
+.chip { border: 0; background: var(--grain), #fff; box-shadow: var(--gomme-doux); }
+.chip.actif { background: var(--grain), var(--mangue); }
+.chips.onglets .chip { box-shadow: none; background: var(--grain), var(--sable2); }
+.chips.onglets .chip.actif { background: var(--grain), var(--lagon); box-shadow: var(--gomme-doux); transform: rotate(-1.5deg); }
+
+.btn { border: 0; background: var(--grain), var(--lagon); box-shadow: 0 0 0 2.5px #fff, 0 4px 0 2.5px rgba(16,38,46,.16), 1px 7px 10px -2px rgba(58,42,16,.3); }
+.btn:active { transform: translateY(3px); box-shadow: 0 0 0 2.5px #fff, 0 1px 0 2.5px rgba(16,38,46,.16); }
+.btn.sec { background: var(--grain), #fff; }
+.btn.corail { background: var(--grain), var(--hibiscus); }
+.son { border: 0; background: var(--grain), var(--mangue); box-shadow: var(--gomme); }
+.son.sec { background: var(--grain), #fff; }
+.son.enreg { background: var(--grain), var(--hibiscus); }
+
+.cat { border: 0; box-shadow: var(--gomme); }
+.cat:nth-child(3n+1) { background: var(--grain), #ffe9bf; } .cat:nth-child(3n+2) { background: var(--grain), #d6f2ec; } .cat:nth-child(3n) { background: var(--grain), #ffdde5; }
+.mot { border: 0; background: var(--grain), #fff; box-shadow: var(--gomme); }
+.jeu button, .quiz-choix button { border: 0; box-shadow: var(--gomme); }
+.jeu button:nth-child(4n+1) { background: var(--grain), #ffe9bf; } .jeu button:nth-child(4n+2) { background: var(--grain), #d6f2ec; } .jeu button:nth-child(4n+3) { background: var(--grain), #ffdde5; } .jeu button:nth-child(4n) { background: var(--grain), #e4f4c8; }
+.quiz-choix button { background: var(--grain), var(--sable); }
+.quiz-choix button.bon { background: var(--grain), #c9e98a; }
+.quiz-choix button.faux { background: var(--grain), #ffc2cf; }
+.montrer { background: var(--grain), var(--mangue); }
+
+.rappel { background: var(--grain), var(--sable); box-shadow: var(--gomme-doux); }
+.bloc .rappel { background: var(--grain), #fff; }
+.champ input, .champ select, .champ textarea, .conv-ligne input { border: 0; box-shadow: inset 0 0 0 2px rgba(16,38,46,.15), 0 1px 0 #fff; background: #fff; }
+.champ input:focus, .champ select:focus, .champ textarea:focus { box-shadow: inset 0 0 0 2.5px var(--lagon); }
+
+.overlay .feuille { border-top: 0; border-radius: 0; background: var(--grain), var(--papier); padding-top: 1.8rem;
+  -webkit-mask: linear-gradient(#000 0 0) bottom / 100% calc(100% - 13px) no-repeat, var(--dechire-haut) top left / 200px 14px repeat-x;
+  mask: linear-gradient(#000 0 0) bottom / 100% calc(100% - 13px) no-repeat, var(--dechire-haut) top left / 200px 14px repeat-x; }
+.overlay .feuille .bloc { background: var(--grain), var(--sable); }
+.toast { background: var(--grain), var(--encre); box-shadow: var(--gomme-doux); }
+.humeurs button { background: var(--grain), #fff; box-shadow: var(--gomme-doux); border: 0; }
+.humeurs button.a { border: 0; background: var(--grain), var(--mangue); box-shadow: var(--gomme); }
+.vign { box-shadow: var(--gomme-doux); }
