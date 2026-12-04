@@ -332,21 +332,33 @@ window.CARNET_APP = (() => {
     const sc = sceneInit ? structuredClone(sceneInit) : { fond: "plage", items: [] };
     let sel = sc.items.length - 1, onglet = 0;
     const o = document.createElement("div"); o.className = "atelier"; document.body.appendChild(o);
+    const ic = (d) => `<svg viewBox="0 0 24 24" class="ico">${d}</svg>`;
+    const OUTILS = [
+      ["moins", "Plus petit", ic('<path d="M6 12h12"/>')], ["plus", "Plus grand", ic('<path d="M6 12h12M12 6v12"/>')],
+      ["gauche", "Tourner à gauche", ic('<path d="M4 9a8 8 0 1 1 1 7"/><path d="M4 4v5h5"/>')], ["droite", "Tourner à droite", ic('<path d="M20 9a8 8 0 1 0-1 7"/><path d="M20 4v5h-5"/>')],
+      ["dessus", "Au premier plan", ic('<rect x="8" y="4" width="12" height="12" rx="2" class="plein"/><path d="M4 8v10a2 2 0 0 0 2 2h10"/>')], ["suppr", "Enlever", ic('<path d="M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13"/>')]
+    ];
 
-    const dessin = () => {
-      $(".atelier-scene", o).innerHTML = G.rendre(sc);
-      const t = o.querySelector(`[data-g="${sel}"]`); if (t) t.classList.add("sel");
-      brancherGlisser();
+    const outils = () => {
+      const z = $(".atelier-outils", o);
+      z.innerHTML = sel >= 0 && sc.items[sel] ? OUTILS.map(([k, l, svg]) => `<button data-o="${k}" aria-label="${l}">${svg}</button>`).join("")
+        : `<span class="petit">Touche une gommette en bas pour la poser, puis glisse-la avec le doigt.</span>`;
+      z.querySelectorAll("[data-o]").forEach((b) => b.onclick = () => {
+        const it = sc.items[sel]; if (!it) return;
+        ({ moins: () => it.s = Math.max(.4, +(it.s - .2).toFixed(1)), plus: () => it.s = Math.min(3.5, +(it.s + .25).toFixed(2)),
+           gauche: () => it.r -= 15, droite: () => it.r += 15,
+           dessus: () => { sc.items.splice(sel, 1); sc.items.push(it); sel = sc.items.length - 1; },
+           suppr: () => { sc.items.splice(sel, 1); sel = -1; } })[b.dataset.o]();
+        dessin();
+      });
     };
+    const dessin = () => { $(".atelier-scene", o).innerHTML = G.rendre(sc, "", sel); brancherGlisser(); outils(); };
     const rendre = () => {
       o.innerHTML = `
         <div class="atelier-haut"><button class="btn sec mini" id="gAnn">Annuler</button><b>Mes gommettes</b><button class="btn corail mini" id="gOk">Fini !</button></div>
         <div class="atelier-fonds">${Object.entries(G.fonds).map(([k, f]) => `<button data-fond="${k}" class="${k === sc.fond ? "a" : ""}">${f.nom}</button>`).join("")}</div>
         <div class="atelier-scene"></div>
-        <div class="atelier-outils">${sel >= 0 && sc.items[sel] ? `
-          <button data-o="moins" aria-label="Plus petit">➖</button><button data-o="plus" aria-label="Plus grand">➕</button>
-          <button data-o="gauche" aria-label="Tourner">↺</button><button data-o="droite" aria-label="Tourner">↻</button>
-          <button data-o="dessus" aria-label="Au premier plan">⬆️</button><button data-o="suppr" aria-label="Enlever">🗑️</button>` : `<span class="petit">Touche une gommette pour la poser, glisse-la avec le doigt.</span>`}</div>
+        <div class="atelier-outils"></div>
         <div class="atelier-fonds">${G.palette.map((ligne, i) => `<button data-onglet="${i}" class="${i === onglet ? "a" : ""}">${ligne[0]}</button>`).join("")}</div>
         <div class="atelier-palette">${G.palette[onglet].map((em) => `<button data-em="${em}">${em}</button>`).join("")}</div>`;
       dessin();
@@ -356,26 +368,25 @@ window.CARNET_APP = (() => {
       o.querySelectorAll("[data-onglet]").forEach((b) => b.onclick = () => { onglet = +b.dataset.onglet; rendre(); });
       o.querySelectorAll("[data-em]").forEach((b) => b.onclick = () => {
         sc.items.push({ e: b.dataset.em, x: Math.round(80 + Math.random() * 140), y: Math.round(60 + Math.random() * 80), s: 1, r: 0 });
-        sel = sc.items.length - 1; rendre();
-      });
-      o.querySelectorAll("[data-o]").forEach((b) => b.onclick = () => {
-        const it = sc.items[sel]; if (!it) return;
-        ({ moins: () => it.s = Math.max(.4, +(it.s - .2).toFixed(1)), plus: () => it.s = Math.min(3.5, +(it.s + .25).toFixed(2)),
-           gauche: () => it.r -= 15, droite: () => it.r += 15,
-           dessus: () => { sc.items.splice(sel, 1); sc.items.push(it); sel = sc.items.length - 1; },
-           suppr: () => { sc.items.splice(sel, 1); sel = -1; } })[b.dataset.o]();
-        rendre();
+        sel = sc.items.length - 1; dessin();
       });
     };
     function brancherGlisser() {
       const svg = $(".atelier-scene svg", o);
       let drag = null;
       const pt = (ev) => { const p = svg.createSVGPoint(); p.x = ev.clientX; p.y = ev.clientY; return p.matrixTransform(svg.getScreenCTM().inverse()); };
+      const anneau = () => {
+        svg.querySelectorAll("circle[stroke-dasharray]").forEach((c) => c.remove());
+        const t = svg.querySelector(`[data-g="${sel}"]`); if (!t) return;
+        const it = sc.items[sel], c = document.createElementNS("http://www.w3.org/2000/svg", "circle");
+        Object.entries({ cx: it.x, cy: it.y, r: 34 * (it.s || 1) * .75, fill: "none", stroke: "#f2547d", "stroke-width": 2.5, "stroke-dasharray": "5 5", "pointer-events": "none" }).forEach(([k, v]) => c.setAttribute(k, v));
+        t.before(c);
+      };
       svg.addEventListener("pointerdown", (ev) => {
         const t = ev.target.closest("[data-g]");
-        if (!t) { if (sel !== -1) { sel = -1; rendre(); } return; }
+        if (!t) { if (sel !== -1) { sel = -1; anneau(); outils(); } return; }
         const i = +t.dataset.g;
-        if (i !== sel) { sel = i; o.querySelectorAll(".atelier-scene text").forEach((x) => x.classList.toggle("sel", x === t)); rendreOutils(); }
+        if (i !== sel) { sel = i; anneau(); outils(); }
         const p = pt(ev); drag = { t, dx: p.x - sc.items[i].x, dy: p.y - sc.items[i].y };
         svg.setPointerCapture(ev.pointerId);
       });
@@ -385,16 +396,10 @@ window.CARNET_APP = (() => {
         it.x = Math.round(Math.max(0, Math.min(G.W, p.x - drag.dx))); it.y = Math.round(Math.max(0, Math.min(G.H, p.y - drag.dy)));
         drag.t.setAttribute("x", it.x); drag.t.setAttribute("y", it.y);
         drag.t.setAttribute("transform", `rotate(${it.r} ${it.x} ${it.y})`);
+        const an = drag.t.previousElementSibling; if (an && an.tagName === "circle") { an.setAttribute("cx", it.x); an.setAttribute("cy", it.y); }
       });
       const fin = () => { drag = null; };
       svg.addEventListener("pointerup", fin); svg.addEventListener("pointercancel", fin);
-    }
-    function rendreOutils() {
-      // redessine seulement la barre d'outils (pour garder le glisser fluide)
-      const scene = $(".atelier-scene", o).innerHTML;
-      rendre();
-      $(".atelier-scene", o).innerHTML = scene; brancherGlisser();
-      o.querySelectorAll(".atelier-scene text").forEach((x) => x.classList.toggle("sel", +x.dataset.g === sel));
     }
     rendre();
   }

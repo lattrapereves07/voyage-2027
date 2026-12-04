@@ -18,12 +18,25 @@ window.GOMMETTES = {
     ["✈️", "⛴️", "🛺", "🚌", "🛵", "🚲", "🎒", "⛺", "🏠", "🛕", "⛪", "🏮"],
     ["🥭", "🍌", "🥥", "🍚", "🍜", "🍤", "🍉", "🍦", "🧃", "🎈", "🪁", "🎁"]
   ],
-  rendre(scene, classe = "") {
+  n: 0,
+  // Détour blanc + ombre douce, comme une vraie gommette découpée
+  filtre(id) {
+    return `<filter id="${id}" x="-30%" y="-30%" width="160%" height="160%">
+      <feMorphology in="SourceAlpha" operator="dilate" radius="3" result="d"/>
+      <feFlood flood-color="#fff"/><feComposite in2="d" operator="in" result="blanc"/>
+      <feGaussianBlur in="d" stdDeviation="1.6" result="flou"/><feOffset in="flou" dx="1" dy="2.2" result="o"/>
+      <feFlood flood-color="#10262e" flood-opacity=".35"/><feComposite in2="o" operator="in" result="ombre"/>
+      <feMerge><feMergeNode in="ombre"/><feMergeNode in="blanc"/><feMergeNode in="SourceGraphic"/></feMerge></filter>`;
+  },
+  rendre(scene, classe = "", sel = -1) {
     if (!scene || !scene.items) return "";
+    const id = "detour" + (++this.n);
     const f = (this.fonds[scene.fond] || this.fonds.papier).svg;
-    const items = scene.items.map((it, i) =>
-      `<text data-g="${i}" x="${it.x}" y="${it.y}" font-size="${Math.round(34 * (it.s || 1))}" text-anchor="middle" dominant-baseline="central" transform="rotate(${it.r || 0} ${it.x} ${it.y})" style="cursor:grab;user-select:none">${it.e}</text>`
-    ).join("");
-    return `<svg class="${classe}" viewBox="0 0 ${this.W} ${this.H}" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Dessin à gommettes">${f}${items}</svg>`;
+    const items = scene.items.map((it, i) => {
+      const t = Math.round(34 * (it.s || 1));
+      const anneau = i === sel ? `<circle cx="${it.x}" cy="${it.y}" r="${t * .75}" fill="none" stroke="#f2547d" stroke-width="2.5" stroke-dasharray="5 5" pointer-events="none"/>` : "";
+      return `${anneau}<text data-g="${i}" x="${it.x}" y="${it.y}" font-size="${t}" text-anchor="middle" dominant-baseline="central" transform="rotate(${it.r || 0} ${it.x} ${it.y})" filter="url(#${id})" style="cursor:grab;user-select:none">${it.e}</text>`;
+    }).join("");
+    return `<svg class="${classe}" viewBox="0 0 ${this.W} ${this.H}" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Dessin à gommettes"><defs>${this.filtre(id)}</defs>${f}${items}</svg>`;
   }
 };
