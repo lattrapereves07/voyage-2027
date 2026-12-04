@@ -1,0 +1,637 @@
+/* Voyage 2027 — appli familiale hors ligne.
+   Tout ce que vous saisissez est gardé sur le téléphone (localStorage + IndexedDB pour les voix enregistrées). */
+(() => {
+  "use strict";
+
+  // ---------- Petits outils ----------
+  const $ = (sel, el = document) => el.querySelector(sel);
+  const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const auj = () => { const d = new Date(); d.setHours(0, 0, 0, 0); return d; };
+  const versDate = (iso) => { if (!iso) return null; const [y, m, j] = iso.split("-").map(Number); return new Date(y, m - 1, j); };
+  const joursEntre = (a, b) => Math.round((b - a) / 86400000);
+  const fmtDate = (iso) => iso ? versDate(iso).toLocaleDateString("fr-FR", { day: "numeric", month: "short" }) : "";
+  const fmtNb = (n) => Math.round(n).toLocaleString("fr-FR");
+  const uid = () => Math.random().toString(36).slice(2, 9);
+
+  function toast(msg) {
+    const t = document.createElement("div");
+    t.className = "toast"; t.textContent = msg; document.body.appendChild(t);
+    setTimeout(() => t.remove(), 2600);
+  }
+
+  // ---------- Stockage ----------
+  const CLE = "voyage2027";
+  const defaut = () => ({
+    etapes: structuredClone(window.ETAPES_DEFAUT),
+    rappels: window.RAPPELS_DEFAUT.map((r) => ({ ...r, fait: false })),
+    taux: { ...window.TAUX_DEFAUT },
+    langue: "ceb",
+    progres: {}, // { ceb: { motId: nbFoisSu } }
+    rappelsSupprimes: []
+  });
+  function charger() {
+    try {
+      const s = JSON.parse(localStorage.getItem(CLE));
+      if (!s) return defaut();
+      const d = defaut();
+      // Ajoute les nouveaux rappels de base apparus dans une mise à jour de l'appli
+      const ids = new Set(s.rappels.map((r) => r.id));
+      d.rappels.forEach((r) => { if (!ids.has(r.id) && !(s.rappelsSupprimes || []).includes(r.id)) s.rappels.push(r); });
+      return { ...d, ...s, taux: { ...d.taux, ...s.taux } };
+    } catch { return defaut(); }
+  }
+  let etat = charger();
+  const sauver = () => localStorage.setItem(CLE, JSON.stringify(etat));
+
+  // IndexedDB pour les enregistrements audio
+  const idb = new Promise((ok, ko) => {
+    const r = indexedDB.open("voyage2027", 1);
+    r.onupgradeneeded = () => r.result.createObjectStore("voix");
+    r.onsuccess = () => ok(r.result);
+    r.onerror = () => ko(r.error);
+  });
+  async function voixGet(cle) {
+    const db = await idb;
+    return new Promise((ok) => { const q = db.transaction("voix").objectStore("voix").get(cle); q.onsuccess = () => ok(q.result); q.onerror = () => ok(null); });
+  }
+  async function voixSet(cle, blob) {
+    const db = await idb;
+    return new Promise((ok) => { const t = db.transaction("voix", "readwrite"); blob ? t.objectStore("voix").put(blob, cle) : t.objectStore("voix").delete(cle); t.oncomplete = ok; });
+  }
+  async function voixCles() {
+    const db = await idb;
+    return new Promise((ok) => { const q = db.transaction("voix").objectStore("voix").getAllKeys(); q.onsuccess = () => ok(q.result); q.onerror = () => ok([]); });
+  }
+
+  // ---------- Son ----------
+  let voixDispo = [];
+  const majVoix = () => { voixDispo = window.speechSynthesis ? speechSynthesis.getVoices() : []; };
+  if (window.speechSynthesis) { majVoix(); speechSynthesis.onvoiceschanged = majVoix; }
+
+  function trouverVoix(lang) {
+    const prefs = window.LANGUES[lang].voix;
+    for (const p of prefs) {
+      const v = voixDispo.find((v) => v.lang.toLowerCase().replace("_", "-") === p.toLowerCase())
+             || voixDispo.find((v) => v.lang.toLowerCase().startsWith(p.toLowerCase()));
+      if (v) return v;
+    }
+    return null;
+  }
+
+  let audioEnCours = null;
+  async function parler(lang, mot) {
+    if (audioEnCours) { audioEnCours.pause(); audioEnCours = null; }
+    const blob = await voixGet(`${lang}:${mot.id}`);
+    if (blob) {
+      audioEnCours = new Audio(URL.createObjectURL(blob));
+      audioEnCours.play();
+      return;
+    }
+    if (!window.speechSynthesis) { toast("Pas de synthèse vocale sur cet appareil"); return; }
+    speechSynthesis.cancel();
+    const texte = mot[lang].t.replace(/…/g, "");
+    const u = new SpeechSynthesisUtterance(texte);
+    const v = trouverVoix(lang);
+    if (v) { u.voice = v; u.lang = v.lang; } else { u.lang = window.LANGUES[lang].voix[0]; }
+    u.rate = 0.8;
+    speechSynthesis.speak(u);
+    if (!v) toast("Voix non installée : voir ⚙️ Réglages");
+  }
+
+  // Enregistrement d'une voix (un habitant, ou nous)
+  let enreg = null;
+  async function basculerEnregistrement(lang, mot, bouton) {
+    if (enreg) { enreg.stop(); return; }
+    try {
+      const flux = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const morceaux = [];
+      enreg = new MediaRecorder(flux);
+      enreg.ondataavailable = (e) => morceaux.push(e.data);
+      enreg.onstop = async () => {
+        flux.getTracks().forEach((t) => t.stop());
+        enreg = null;
+        bouton.classList.remove("enreg"); bouton.textContent = "🎙️";
+        const blob = new Blob(morceaux, { type: morceaux[0]?.type || "audio/webm" });
+        await voixSet(`${lang}:${mot.id}`, blob);
+        toast("Voix enregistrée ✔︎ Elle remplace la voix de synthèse");
+        rendre();
+      };
+      enreg.start();
+      bouton.classList.add("enreg"); bouton.textContent = "⏹";
+      toast("J'enregistre… touche ⏹ pour arrêter");
+    } catch {
+      toast("Micro non autorisé");
+    }
+  }
+
+  // ---------- Navigation ----------
+  const vue = $("#vue");
+  let ui = { langMode: "apprendre", cat: null, index: 0, recapOnglet: "rappels", quiz: null, isaoCat: "nature" };
+
+  function route() {
+    const [, page = "accueil"] = location.hash.split("/");
+    return page;
+  }
+  function rendre() {
+    const page = route();
+    document.querySelectorAll(".tabbar a").forEach((a) => a.classList.toggle("actif", a.dataset.tab === page));
+    const pages = { accueil: pageAccueil, langues: pageLangues, recap: pageRecap, carnet: pageCarnet };
+    (pages[page] || pageAccueil)();
+  }
+  window.addEventListener("hashchange", () => { window.scrollTo(0, 0); rendre(); });
+
+  // ---------- Calculs voyage ----------
+  function distKm(a, b) {
+    const R = 6371, rad = Math.PI / 180;
+    const dLat = (b[0] - a[0]) * rad, dLon = (b[1] - a[1]) * rad;
+    const h = Math.sin(dLat / 2) ** 2 + Math.cos(a[0] * rad) * Math.cos(b[0] * rad) * Math.sin(dLon / 2) ** 2;
+    return 2 * R * Math.asin(Math.sqrt(h));
+  }
+  const coord = (e) => (e.lat != null && e.lon != null) ? [e.lat, e.lon, e.pays || ""] : window.LIEUX[e.lieu] || null;
+  const etapesDatees = () => etat.etapes.filter((e) => e.du && coord(e)).sort((a, b) => a.du.localeCompare(b.du));
+
+  function stats() {
+    const today = auj();
+    const datees = etapesDatees();
+    let prevu = 0, parcouru = 0;
+    for (let i = 1; i < datees.length; i++) {
+      const d = distKm(coord(datees[i - 1]), coord(datees[i]));
+      prevu += d;
+      if (versDate(datees[i].du) <= today) parcouru += d;
+    }
+    const pays = new Set(datees.filter((e) => versDate(e.du) <= today).map((e) => coord(e)[2]).filter((p) => p && p !== "FR" && p !== "CN"));
+    const depart = versDate(window.DEPART);
+    const jour = joursEntre(depart, today) + 1;
+    let mots = 0;
+    Object.values(etat.progres).forEach((o) => Object.values(o).forEach((n) => { if (n >= 2) mots++; }));
+    const rappelsRestants = etat.rappels.filter((r) => !r.fait).length;
+    return { prevu, parcouru, pays: pays.size, jour, mots, rappelsRestants, etapeActuelle: datees.filter((e) => versDate(e.du) <= today).pop() };
+  }
+
+  function paysActuel() {
+    const e = stats().etapeActuelle;
+    const p = e ? coord(e)[2] : null;
+    return { HK: "yue", PH: "ceb", VN: "vi" }[p] || etat.langue;
+  }
+
+  // ---------- Page Accueil / dashboard ----------
+  function pageAccueil() {
+    $("#titre").textContent = "Voyage 2027";
+    const s = stats();
+    let hero;
+    if (s.jour < 1) {
+      const j = 1 - s.jour;
+      hero = `<div class="petit">Départ le 27 décembre</div><div class="grand">J-${j}</div><div>${j <= 1 ? "C'est demain !" : "avant le grand départ ✈️"}</div>`;
+    } else {
+      const ici = s.etapeActuelle;
+      hero = `<div class="petit">Jour</div><div class="grand">${s.jour}</div><div>${ici ? "📍 " + esc(ici.lieu) : "en route"}</div>`;
+    }
+    const prochains = etat.rappels.filter((r) => !r.fait).sort((a, b) => (a.date || "9").localeCompare(b.date || "9")).slice(0, 3);
+    const lang = paysActuel();
+    const motsLang = window.MOTS.filter((m) => m[lang]);
+    const motDuJour = motsLang[(Math.floor(Date.now() / 86400000)) % motsLang.length];
+
+    vue.innerHTML = `
+      <section class="bloc hero">${hero}</section>
+      <div class="tuiles">
+        <div class="tuile"><div class="val">${fmtNb(s.parcouru)}</div><div class="lib">km parcourus / ${fmtNb(s.prevu)} prévus</div></div>
+        <div class="tuile"><div class="val">${s.pays}</div><div class="lib">pays traversés</div></div>
+        <div class="tuile"><div class="val">${s.mots}</div><div class="lib">mots appris</div></div>
+        <div class="tuile"><div class="val">${s.rappelsRestants}</div><div class="lib">choses à faire</div></div>
+      </div>
+      <section class="bloc">
+        <h3>Le mot du jour ${window.LANGUES[lang].drapeau}</h3>
+        <div class="rangee" style="align-items:center">
+          <span style="font-size:2.6rem">${motDuJour.e}</span>
+          <div style="flex:1"><b style="color:var(--lagon);font-size:1.2rem">${esc(motDuJour[lang].t)}</b><br><span class="petit">${esc(motDuJour.fr)} · <i>${esc(motDuJour[lang].ph)}</i></span></div>
+          <button class="son" id="sonJour" aria-label="Écouter">🔊</button>
+        </div>
+      </section>
+      <section class="bloc">
+        <h3>Notre constellation ✨</h3>
+        ${carteSVG()}
+        <p class="petit">Points pleins : étapes datées. Cercles : envies, rien n'est figé.</p>
+      </section>
+      <section class="bloc">
+        <h3>À ne pas oublier</h3>
+        ${prochains.length ? prochains.map(rappelHTML).join("") : "<p>Tout est fait 🎉</p>"}
+        <p><a href="#/recap" class="petit">Tout voir →</a></p>
+      </section>`;
+    $("#sonJour").onclick = () => parler(lang, motDuJour);
+    brancherRappels();
+  }
+
+  function carteSVG() {
+    const pts = etat.etapes.map((e) => ({ e, c: coord(e) })).filter((p) => p.c && p.c[2] !== "FR");
+    if (!pts.length) return "<p class='petit'>Ajoute des étapes pour voir la carte.</p>";
+    let minLat = Math.min(...pts.map((p) => p.c[0])), maxLat = Math.max(...pts.map((p) => p.c[0]));
+    let minLon = Math.min(...pts.map((p) => p.c[1])), maxLon = Math.max(...pts.map((p) => p.c[1]));
+    const marge = 2; minLat -= marge; maxLat += marge; minLon -= marge; maxLon += marge;
+    const W = 340, H = 300;
+    const sx = W / (maxLon - minLon), sy = H / (maxLat - minLat), sc = Math.min(sx, sy);
+    const ox = (W - (maxLon - minLon) * sc) / 2, oy = (H - (maxLat - minLat) * sc) / 2;
+    const xy = (c) => [ox + (c[1] - minLon) * sc, oy + (maxLat - c[0]) * sc];
+    const today = auj();
+    const datees = etapesDatees().filter((e) => coord(e)[2] !== "FR");
+    let trace = "";
+    for (let i = 1; i < datees.length; i++) {
+      const [x1, y1] = xy(coord(datees[i - 1])), [x2, y2] = xy(coord(datees[i]));
+      const fait = versDate(datees[i].du) <= today;
+      const mx = (x1 + x2) / 2, my = (y1 + y2) / 2 - Math.hypot(x2 - x1, y2 - y1) * 0.2;
+      trace += `<path d="M${x1},${y1} Q${mx},${my} ${x2},${y2}" fill="none" stroke="${fait ? "#f3b63f" : "#7fb6c0"}" stroke-width="2" stroke-dasharray="${fait ? "0" : "5 5"}"/>`;
+    }
+    const etoiles = Array.from({ length: 40 }, (_, i) => {
+      const x = (i * 97) % W, y = (i * 53 + i * i) % H;
+      return `<circle cx="${x}" cy="${y}" r="${i % 3 ? .6 : 1}" fill="#fff" opacity=".35"/>`;
+    }).join("");
+    const vus = new Set();
+    const points = pts.map(({ e, c }) => {
+      const [x, y] = xy(c);
+      const date = !!e.du;
+      const label = vus.has(e.lieu) ? "" : `<text x="${x + 7}" y="${y + 4}" fill="#fff" font-size="10">${esc(e.lieu.replace(/ \(.*\)/, ""))}</text>`;
+      vus.add(e.lieu);
+      return (date ? `<circle cx="${x}" cy="${y}" r="5" fill="#f3b63f"/>` : `<circle cx="${x}" cy="${y}" r="4.5" fill="none" stroke="#e8735a" stroke-width="1.8"/>`) + label;
+    }).join("");
+    return `<svg class="carte-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="Carte des étapes">${etoiles}${trace}${points}</svg>`;
+  }
+
+  // ---------- Page Langues ----------
+  function pageLangues() {
+    const L = window.LANGUES;
+    $("#titre").textContent = "Langues";
+    const lang = etat.langue;
+    const modes = [["apprendre", "📚 Apprendre"], ["isao", "🧸 Jeu d'Isao"], ["quiz", "🎯 Quiz"], ["montrer", "📱 Montrer"]];
+    let html = `<div class="chips">${Object.entries(L).map(([k, v]) => `<button class="chip ${k === lang ? "actif" : ""}" data-lang="${k}">${v.drapeau} ${v.nom.split(" ")[0]}</button>`).join("")}</div>
+      <div class="chips">${modes.map(([k, v]) => `<button class="chip ${k === ui.langMode ? "actif" : ""}" data-mode="${k}">${v}</button>`).join("")}</div>
+      <div id="zoneLang"></div>`;
+    vue.innerHTML = html;
+    vue.querySelectorAll("[data-lang]").forEach((b) => b.onclick = () => { etat.langue = b.dataset.lang; sauver(); ui.index = 0; ui.quiz = null; rendre(); });
+    vue.querySelectorAll("[data-mode]").forEach((b) => b.onclick = () => { ui.langMode = b.dataset.mode; ui.cat = null; ui.quiz = null; rendre(); });
+    const zone = $("#zoneLang");
+    ({ apprendre: modeApprendre, isao: modeIsao, quiz: modeQuiz, montrer: modeMontrer })[ui.langMode](zone, lang);
+  }
+
+  const motsDe = (lang, cat) => window.MOTS.filter((m) => m[lang] && (!cat || m.cat === cat));
+  const su = (lang, id) => (etat.progres[lang] || {})[id] || 0;
+  function marquerSu(lang, id, delta = 1) {
+    etat.progres[lang] = etat.progres[lang] || {};
+    etat.progres[lang][id] = Math.max(0, (etat.progres[lang][id] || 0) + delta);
+    sauver();
+  }
+
+  function modeApprendre(zone, lang) {
+    const L = window.LANGUES[lang];
+    if (!ui.cat) {
+      zone.innerHTML = `
+        <p class="petit">${esc(L.ou)}${L.voixNote ? " · " + esc(L.voixNote) : ""}</p>
+        <div class="grille-cat">${window.CATEGORIES.map((c) => {
+          const ms = motsDe(lang, c.id); if (!ms.length) return "";
+          const pct = Math.round(100 * ms.filter((m) => su(lang, m.id) >= 2).length / ms.length);
+          return `<button class="cat" data-cat="${c.id}"><span class="em">${c.emoji}</span>${esc(c.nom)}<span class="jauge"><i style="width:${pct}%"></i></span></button>`;
+        }).join("")}</div>`;
+      zone.querySelectorAll("[data-cat]").forEach((b) => b.onclick = () => { ui.cat = b.dataset.cat; ui.index = 0; rendre(); });
+      return;
+    }
+    const ms = motsDe(lang, ui.cat);
+    ui.index = (ui.index + ms.length) % ms.length;
+    const m = ms[ui.index], t = m[lang];
+    const cat = window.CATEGORIES.find((c) => c.id === ui.cat);
+    zone.innerHTML = `
+      <div class="rangee" style="justify-content:space-between;margin-bottom:.6rem">
+        <button class="btn sec mini" id="retour">← ${esc(cat.nom)}</button>
+        <span class="petit">${ui.index + 1} / ${ms.length}</span>
+      </div>
+      <section class="bloc mot">
+        <div class="em">${m.e}</div>
+        <div class="fr">${esc(m.fr)}</div>
+        <div class="local">${esc(t.t)}</div>
+        <div class="ph">« ${esc(t.ph)} »</div>
+        ${t.jp ? `<div class="jp">${esc(t.jp)}</div>` : ""}
+        ${t.note ? `<div class="note">💡 ${esc(t.note)}</div>` : ""}
+        <div class="actions">
+          <button class="son" id="ecouter" aria-label="Écouter">🔊</button>
+          <button class="son" id="enreg" style="background:var(--lagon-clair)" aria-label="Enregistrer une voix">🎙️</button>
+          <button class="son" id="plein" style="background:var(--lagon-clair)" aria-label="Montrer en grand">📱</button>
+        </div>
+        <p class="petit" id="infoVoix"></p>
+        <div class="nav-mots">
+          <button class="btn sec" id="prec">←</button>
+          <button class="btn ${su(lang, m.id) >= 2 ? "" : "corail"}" id="jeSais">${su(lang, m.id) >= 2 ? "⭐ Je le sais" : "Je le sais !"}</button>
+          <button class="btn sec" id="suiv">→</button>
+        </div>
+      </section>
+      <section class="bloc"><ul class="liste-mots">${ms.map((x, i) => `
+        <li data-i="${i}"><span class="em">${x.e}</span><span class="txt"><b>${esc(x[lang].t)}</b><span class="petit">${esc(x.fr)}</span></span>${su(lang, x.id) >= 2 ? '<span class="etoile">⭐</span>' : ""}</li>`).join("")}
+      </ul></section>`;
+    voixGet(`${lang}:${m.id}`).then((b) => {
+      if (b) $("#infoVoix").innerHTML = `🎙️ Voix enregistrée · <button class="lien-mini" id="effVoix">effacer</button>`;
+      const eff = $("#effVoix"); if (eff) eff.onclick = async () => { await voixSet(`${lang}:${m.id}`, null); rendre(); };
+    });
+    $("#retour").onclick = () => { ui.cat = null; rendre(); };
+    $("#ecouter").onclick = () => parler(lang, m);
+    $("#enreg").onclick = (e) => basculerEnregistrement(lang, m, e.currentTarget);
+    $("#plein").onclick = () => montrerEnGrand(lang, m);
+    $("#prec").onclick = () => { ui.index--; rendre(); };
+    $("#suiv").onclick = () => { ui.index++; rendre(); };
+    $("#jeSais").onclick = () => {
+      if (su(lang, m.id) >= 2) marquerSu(lang, m.id, -su(lang, m.id)); else { marquerSu(lang, m.id, 2); ui.index++; }
+      rendre();
+    };
+    zone.querySelectorAll("[data-i]").forEach((li) => li.onclick = () => { ui.index = +li.dataset.i; rendre(); window.scrollTo(0, 0); });
+  }
+
+  function montrerEnGrand(lang, m) {
+    const d = document.createElement("div");
+    d.className = "montrer";
+    d.innerHTML = `<button class="fermer" aria-label="Fermer">✕</button><div class="em">${m.e}</div>
+      <div class="local">${esc(m[lang].t)}</div>${m[lang].jp ? `<div class="petit">${esc(m[lang].jp)}</div>` : ""}<div class="fr">${esc(m.fr)}</div>
+      <p style="margin-top:2rem"><button class="son">🔊</button></p>`;
+    document.body.appendChild(d);
+    d.querySelector(".fermer").onclick = () => d.remove();
+    d.querySelector(".son").onclick = () => parler(lang, m);
+  }
+
+  function modeIsao(zone, lang) {
+    const cats = ["nature", "manger", "nombres", "famille"];
+    const ms = motsDe(lang, ui.isaoCat).filter((m) => m.e.length <= 4 || ui.isaoCat === "nombres").slice(0, 12);
+    zone.innerHTML = `
+      <div class="chips">${cats.map((c) => { const C = window.CATEGORIES.find((x) => x.id === c); return `<button class="chip ${c === ui.isaoCat ? "actif" : ""}" data-icat="${c}">${C.emoji}</button>`; }).join("")}</div>
+      <div class="bulle" id="bulle">Touche une image !</div>
+      <div class="jeu">${ms.map((m, i) => `<button data-j="${i}" aria-label="${esc(m.fr)}">${m.e}</button>`).join("")}</div>`;
+    zone.querySelectorAll("[data-icat]").forEach((b) => b.onclick = () => { ui.isaoCat = b.dataset.icat; rendre(); });
+    zone.querySelectorAll("[data-j]").forEach((b) => b.onclick = () => {
+      const m = ms[+b.dataset.j];
+      b.classList.remove("saute"); void b.offsetWidth; b.classList.add("saute");
+      $("#bulle").textContent = m[lang].t;
+      parler(lang, m);
+    });
+  }
+
+  function nouvelleQuestion(lang) {
+    const pool = motsDe(lang).filter((m) => m.cat !== "nombres" || Math.random() < .3);
+    // On favorise les mots pas encore sus
+    const tri = pool.slice().sort((a, b) => su(lang, a.id) - su(lang, b.id) + (Math.random() - .5) * 2);
+    const bon = tri[0];
+    const autres = pool.filter((m) => m.id !== bon.id && m.e !== bon.e).sort(() => Math.random() - .5).slice(0, 3);
+    return { bon, choix: [bon, ...autres].sort(() => Math.random() - .5), repondu: false, score: ui.quiz?.score || 0, total: ui.quiz?.total || 0 };
+  }
+
+  function modeQuiz(zone, lang) {
+    if (!ui.quiz || ui.quiz.lang !== lang) ui.quiz = { ...nouvelleQuestion(lang), lang, score: 0, total: 0 };
+    const q = ui.quiz;
+    zone.innerHTML = `
+      <section class="bloc mot">
+        <p class="petit">Écoute ou lis, puis trouve la bonne image · ${q.score}/${q.total}</p>
+        <div class="local">${esc(q.bon[lang].t)}</div>
+        <div class="ph">« ${esc(q.bon[lang].ph)} »</div>
+        <div class="actions"><button class="son" id="qSon">🔊</button></div>
+        <div class="quiz-choix">${q.choix.map((m, i) => `<button data-q="${i}" aria-label="${esc(m.fr)}">${m.e}</button>`).join("")}</div>
+        <p id="qRes" style="min-height:1.5rem;margin-top:.8rem"></p>
+        <button class="btn" id="qSuiv" ${q.repondu ? "" : "hidden"}>Suivant →</button>
+      </section>`;
+    $("#qSon").onclick = () => parler(lang, q.bon);
+    $("#qSuiv").onclick = () => { ui.quiz = { ...nouvelleQuestion(lang), lang }; rendre(); };
+    zone.querySelectorAll("[data-q]").forEach((b) => b.onclick = () => {
+      if (q.repondu) return;
+      q.repondu = true; q.total++;
+      const m = q.choix[+b.dataset.q];
+      const ok = m.id === q.bon.id;
+      if (ok) { q.score++; marquerSu(lang, q.bon.id, 1); }
+      zone.querySelectorAll("[data-q]").forEach((x) => { const c = q.choix[+x.dataset.q]; if (c.id === q.bon.id) x.classList.add("bon"); else if (x === b) x.classList.add("faux"); });
+      $("#qRes").innerHTML = ok ? "🎉 Bravo !" : `C'était : <b>${esc(q.bon.fr)}</b>`;
+      $("#qSuiv").hidden = false;
+      parler(lang, q.bon);
+    });
+  }
+
+  function modeMontrer(zone, lang) {
+    zone.innerHTML = `<p class="petit">Sans son : touche une phrase, elle s'affiche en grand pour la montrer à quelqu'un.</p>
+      ${window.CATEGORIES.map((c) => {
+        const ms = motsDe(lang, c.id); if (!ms.length || c.id === "nombres") return "";
+        return `<section class="bloc"><h3>${c.emoji} ${esc(c.nom)}</h3><ul class="liste-mots">${ms.map((m) => `
+          <li data-m="${m.id}"><span class="em">${m.e}</span><span class="txt"><b>${esc(m[lang].t)}</b><span class="petit">${esc(m.fr)}</span></span></li>`).join("")}</ul></section>`;
+      }).join("")}`;
+    zone.querySelectorAll("[data-m]").forEach((li) => li.onclick = () => montrerEnGrand(lang, window.MOTS.find((m) => m.id === li.dataset.m)));
+  }
+
+  // ---------- Page Récap ----------
+  function pageRecap() {
+    $("#titre").textContent = "Récap";
+    const onglets = [["rappels", "✅ À faire"], ["etapes", "📍 Étapes"], ["pays", "🌏 Infos pays"], ["argent", "💱 Argent"]];
+    vue.innerHTML = `<div class="chips">${onglets.map(([k, v]) => `<button class="chip ${k === ui.recapOnglet ? "actif" : ""}" data-o="${k}">${v}</button>`).join("")}</div><div id="zoneRecap"></div>`;
+    vue.querySelectorAll("[data-o]").forEach((b) => b.onclick = () => { ui.recapOnglet = b.dataset.o; rendre(); });
+    ({ rappels: ongletRappels, etapes: ongletEtapes, pays: ongletPays, argent: ongletArgent })[ui.recapOnglet]($("#zoneRecap"));
+  }
+
+  const CATS_RAPPEL = { papiers: "📄 Papiers", sante: "🩺 Santé", logement: "🛏️ Logement", materiel: "🎒 Matériel", appli: "📱 Appli", transport: "🚌 Transport", autre: "✨ Autre" };
+
+  function rappelHTML(r) {
+    let badge = "";
+    if (r.date && !r.fait) {
+      const j = joursEntre(auj(), versDate(r.date));
+      if (j < 0) badge = `<span class="badge retard">en retard</span>`;
+      else if (j <= 3) badge = `<span class="badge bientot">${j === 0 ? "aujourd'hui" : "dans " + j + " j"}</span>`;
+      else badge = `<span class="badge">${fmtDate(r.date)}</span>`;
+    }
+    return `<div class="rappel ${r.fait ? "fait" : ""}">
+      <input type="checkbox" data-r="${r.id}" ${r.fait ? "checked" : ""} aria-label="Fait">
+      <div class="corps"><div class="titre">${esc(r.titre)}</div>
+        <div>${badge}<span class="badge">${CATS_RAPPEL[r.cat] || ""}</span></div>
+        ${r.note ? `<div class="petit">${esc(r.note)}</div>` : ""}
+      </div>
+      <button class="lien-mini" data-edit="${r.id}">modifier</button>
+    </div>`;
+  }
+  function brancherRappels() {
+    vue.querySelectorAll("[data-r]").forEach((c) => c.onchange = () => { const r = etat.rappels.find((x) => x.id === c.dataset.r); r.fait = c.checked; sauver(); rendre(); });
+    vue.querySelectorAll("[data-edit]").forEach((b) => b.onclick = () => editerRappel(etat.rappels.find((x) => x.id === b.dataset.edit)));
+  }
+
+  function ongletRappels(zone) {
+    const tri = (a, b) => (a.date || "9999").localeCompare(b.date || "9999");
+    const afaire = etat.rappels.filter((r) => !r.fait).sort(tri), faits = etat.rappels.filter((r) => r.fait).sort(tri);
+    zone.innerHTML = `
+      <section class="bloc"><div class="rangee" style="justify-content:space-between"><h3 style="margin:0">À faire (${afaire.length})</h3><button class="btn mini" id="ajR">+ Ajouter</button></div>
+        ${afaire.map(rappelHTML).join("") || "<p>Rien 🎉</p>"}</section>
+      ${faits.length ? `<section class="bloc"><details><summary>Fait (${faits.length})</summary>${faits.map(rappelHTML).join("")}</details></section>` : ""}
+      <p class="petit">Les rappels s'affichent dans l'appli (badges et accueil). Une vraie notification sur le téléphone, sans serveur, n'est pas fiable : je préfère être franc.</p>`;
+    $("#ajR").onclick = () => editerRappel(null);
+    brancherRappels();
+  }
+
+  function feuille(html, brancher) {
+    const o = $("#overlay");
+    o.innerHTML = `<div class="feuille">${html}</div>`;
+    o.hidden = false;
+    o.onclick = (e) => { if (e.target === o) fermerFeuille(); };
+    brancher(o);
+  }
+  const fermerFeuille = () => { const o = $("#overlay"); o.hidden = true; o.innerHTML = ""; };
+
+  function editerRappel(r) {
+    const nv = !r;
+    r = r || { id: "u" + uid(), titre: "", date: "", cat: "autre", note: "", fait: false };
+    feuille(`<h2>${nv ? "Nouveau rappel" : "Modifier"}</h2>
+      <label class="champ">Quoi<input id="fT" value="${esc(r.titre)}"></label>
+      <div class="deux"><label class="champ">Pour le<input type="date" id="fD" value="${esc(r.date)}"></label>
+      <label class="champ">Type<select id="fC">${Object.entries(CATS_RAPPEL).map(([k, v]) => `<option value="${k}" ${k === r.cat ? "selected" : ""}>${v}</option>`).join("")}</select></label></div>
+      <label class="champ">Note<textarea id="fN" rows="2">${esc(r.note)}</textarea></label>
+      <div class="rangee"><button class="btn" id="fOk">Enregistrer</button><button class="btn sec" id="fAnn">Annuler</button>
+      ${nv ? "" : `<button class="lien-mini" id="fSup" style="margin-left:auto">supprimer</button>`}</div>`, (o) => {
+      $("#fAnn", o).onclick = fermerFeuille;
+      $("#fOk", o).onclick = () => {
+        r.titre = $("#fT", o).value.trim() || "Sans titre"; r.date = $("#fD", o).value; r.cat = $("#fC", o).value; r.note = $("#fN", o).value.trim();
+        if (nv) etat.rappels.push(r);
+        sauver(); fermerFeuille(); rendre();
+      };
+      const sup = $("#fSup", o);
+      if (sup) sup.onclick = () => { etat.rappels = etat.rappels.filter((x) => x.id !== r.id); etat.rappelsSupprimes.push(r.id); sauver(); fermerFeuille(); rendre(); };
+    });
+  }
+
+  function ongletEtapes(zone) {
+    const tri = etat.etapes.slice().sort((a, b) => (a.du || "9999").localeCompare(b.du || "9999"));
+    zone.innerHTML = `<section class="bloc"><div class="rangee" style="justify-content:space-between"><h3 style="margin:0">Étapes</h3><button class="btn mini" id="ajE">+ Ajouter</button></div>
+      ${tri.map((e) => {
+        const c = coord(e); const p = c && window.PAYS[c[2]];
+        const nuits = e.du && e.au ? joursEntre(versDate(e.du), versDate(e.au)) : null;
+        return `<div class="rappel"><span style="font-size:1.5rem">${p ? p.drapeau : "📍"}</span><div class="corps">
+          <div class="titre">${esc(e.lieu)}</div>
+          <div><span class="badge ${e.statut}">${e.statut === "reserve" ? "réservé" : e.statut === "prevu" ? "prévu" : "envie"}</span>
+          ${e.du ? `<span class="badge">${fmtDate(e.du)}${e.au ? " → " + fmtDate(e.au) : ""}</span>` : ""}${nuits ? `<span class="badge">${nuits} nuit${nuits > 1 ? "s" : ""}</span>` : ""}</div>
+          ${e.note ? `<div class="petit">${esc(e.note)}</div>` : ""}</div>
+          <button class="lien-mini" data-e="${e.id}">modifier</button></div>`;
+      }).join("")}</section>
+      <p class="petit">« Envie » = une idée, pas un engagement. Les dates servent au tableau de bord et à la carte.</p>`;
+    $("#ajE").onclick = () => editerEtape(null);
+    zone.querySelectorAll("[data-e]").forEach((b) => b.onclick = () => editerEtape(etat.etapes.find((x) => x.id === b.dataset.e)));
+  }
+
+  function editerEtape(e) {
+    const nv = !e;
+    e = e || { id: "e" + uid(), lieu: "", du: "", au: "", statut: "envie", note: "" };
+    const connu = !!window.LIEUX[e.lieu];
+    feuille(`<h2>${nv ? "Nouvelle étape" : "Modifier l'étape"}</h2>
+      <label class="champ">Lieu<input id="eL" list="lieux" value="${esc(e.lieu)}" placeholder="ex. Moalboal"></label>
+      <datalist id="lieux">${Object.keys(window.LIEUX).map((l) => `<option value="${esc(l)}">`).join("")}</datalist>
+      <div class="deux" id="eCoords" ${connu ? "hidden" : ""}>
+        <label class="champ">Latitude<input id="eLat" inputmode="decimal" value="${e.lat ?? ""}"></label>
+        <label class="champ">Longitude<input id="eLon" inputmode="decimal" value="${e.lon ?? ""}"></label>
+      </div>
+      <p class="petit" id="eAide">${connu ? "" : "Lieu hors liste : ajoute ses coordonnées (appui long sur Google Maps) pour qu'il apparaisse sur la carte."}</p>
+      <div class="deux"><label class="champ">Du<input type="date" id="eDu" value="${esc(e.du)}"></label>
+      <label class="champ">Au<input type="date" id="eAu" value="${esc(e.au)}"></label></div>
+      <div class="deux"><label class="champ">Statut<select id="eS">
+        <option value="envie" ${e.statut === "envie" ? "selected" : ""}>Envie</option>
+        <option value="prevu" ${e.statut === "prevu" ? "selected" : ""}>Prévu</option>
+        <option value="reserve" ${e.statut === "reserve" ? "selected" : ""}>Réservé</option></select></label>
+      <label class="champ">Pays<select id="eP"><option value="">—</option>${Object.entries(window.PAYS).map(([k, v]) => `<option value="${k}" ${e.pays === k ? "selected" : ""}>${v.nom}</option>`).join("")}</select></label></div>
+      <label class="champ">Note<textarea id="eN" rows="2">${esc(e.note)}</textarea></label>
+      <div class="rangee"><button class="btn" id="eOk">Enregistrer</button><button class="btn sec" id="eAnn">Annuler</button>
+      ${nv ? "" : `<button class="lien-mini" id="eSup" style="margin-left:auto">supprimer</button>`}</div>`, (o) => {
+      $("#eL", o).oninput = () => { const k = !!window.LIEUX[$("#eL", o).value]; $("#eCoords", o).hidden = k; $("#eAide", o).hidden = k; };
+      $("#eAnn", o).onclick = fermerFeuille;
+      $("#eOk", o).onclick = () => {
+        e.lieu = $("#eL", o).value.trim() || "Quelque part"; e.du = $("#eDu", o).value; e.au = $("#eAu", o).value;
+        e.statut = $("#eS", o).value; e.note = $("#eN", o).value.trim();
+        const p = $("#eP", o).value;
+        if (window.LIEUX[e.lieu]) { delete e.lat; delete e.lon; delete e.pays; }
+        else {
+          const la = parseFloat($("#eLat", o).value.replace(",", ".")), lo = parseFloat($("#eLon", o).value.replace(",", "."));
+          if (!isNaN(la) && !isNaN(lo)) { e.lat = la; e.lon = lo; } else { delete e.lat; delete e.lon; }
+          if (p) e.pays = p;
+        }
+        if (nv) etat.etapes.push(e);
+        sauver(); fermerFeuille(); rendre();
+      };
+      const sup = $("#eSup", o);
+      if (sup) sup.onclick = () => { etat.etapes = etat.etapes.filter((x) => x.id !== e.id); sauver(); fermerFeuille(); rendre(); };
+    });
+  }
+
+  function ongletPays(zone) {
+    zone.innerHTML = Object.values(window.PAYS).map((p, i) => `
+      <section class="bloc"><details ${i < 2 ? "open" : ""}><summary class="pays-tete"><span class="dr">${p.drapeau}</span>${esc(p.nom)}</summary>
+        <dl>
+          <dt>Urgences</dt><dd>${p.urgences.map(([l, n]) => `${esc(l)} : <a class="tel" href="tel:${n}">${n}</a>`).join("<br>")}</dd>
+          <dt>Entrée</dt><dd>${esc(p.entree)}</dd>
+          <dt>Monnaie</dt><dd>${p.monnaie} (${p.symbole})</dd>
+          <dt>Heure</dt><dd>${esc(p.fuseau)}</dd>
+          <dt>Prises</dt><dd>${esc(p.prise)}</dd>
+          <dt>Eau</dt><dd>${esc(p.eau)}</dd>
+          ${p.astuces.length ? `<dt>Astuces</dt><dd>${p.astuces.map((a) => "• " + esc(a)).join("<br>")}</dd>` : ""}
+        </dl></details></section>`).join("") +
+      `<p class="petit">Règles d'entrée : elles changent souvent. Revérifie sur le site de l'ambassade ou de France Diplomatie avant chaque frontière.</p>`;
+  }
+
+  function ongletArgent(zone) {
+    const devises = Object.keys(etat.taux);
+    zone.innerHTML = `<section class="bloc"><h3>Convertisseur</h3>
+      <div class="conv-ligne"><input id="cEur" inputmode="decimal" value="10"><span>EUR</span></div>
+      ${devises.map((d) => `<div class="conv-ligne"><input data-d="${d}" inputmode="decimal"><span>${d}</span></div>`).join("")}
+      <p class="petit">Tape un montant dans n'importe quelle case.</p></section>
+      <section class="bloc"><details><summary>Taux utilisés (1 € = …)</summary>
+      ${devises.map((d) => `<label class="champ">${d}<input data-t="${d}" inputmode="decimal" value="${etat.taux[d]}"></label>`).join("")}
+      <p class="petit">Taux approximatifs, à mettre à jour quand tu as du réseau.</p></details></section>`;
+    const eur = $("#cEur"), champs = zone.querySelectorAll("[data-d]");
+    const num = (v) => parseFloat(String(v).replace(/\s/g, "").replace(",", ".")) || 0;
+    const fmt = (v, d) => (d === "VND" || d === "IDR") ? fmtNb(v) : (Math.round(v * 100) / 100).toLocaleString("fr-FR");
+    const depuisEur = (e) => champs.forEach((c) => { c.value = fmt(e * etat.taux[c.dataset.d], c.dataset.d); });
+    eur.oninput = () => depuisEur(num(eur.value));
+    champs.forEach((c) => c.oninput = () => {
+      const e = num(c.value) / etat.taux[c.dataset.d];
+      eur.value = (Math.round(e * 100) / 100).toLocaleString("fr-FR");
+      champs.forEach((x) => { if (x !== c) x.value = fmt(e * etat.taux[x.dataset.d], x.dataset.d); });
+    });
+    zone.querySelectorAll("[data-t]").forEach((t) => t.onchange = () => { const v = num(t.value); if (v > 0) { etat.taux[t.dataset.t] = v; sauver(); depuisEur(num(eur.value)); } });
+    depuisEur(10);
+  }
+
+  // ---------- Page Carnet ----------
+  function pageCarnet() {
+    $("#titre").textContent = "Carnet";
+    vue.innerHTML = `<section class="bloc mot"><div class="em">📖</div><h2>Le carnet arrive</h2>
+      <p>On le construit ensemble : dis-moi comment tu l'imagines (qui écrit, quoi, pour qui, quel ton).</p></section>`;
+  }
+
+  // ---------- Réglages ----------
+  $("#btnReglages").onclick = async () => {
+    const cles = await voixCles();
+    const lignes = Object.entries(window.LANGUES).map(([k, v]) => {
+      const voix = trouverVoix(k);
+      return `<li><span class="em">${v.drapeau}</span><span class="txt"><b>${esc(v.nom)}</b><span class="petit">${voix ? "Voix : " + esc(voix.name) : "Aucune voix installée"} · ${cles.filter((c) => c.startsWith(k + ":")).length} enregistrement(s)</span></span></li>`;
+    }).join("");
+    feuille(`<h2>Réglages</h2>
+      <section class="bloc"><h3>Voix</h3><ul class="liste-mots">${lignes}</ul>
+      <p class="petit">Pour avoir le son sans connexion : Paramètres Android › Accessibilité ou Système › Synthèse vocale › Moteur Google › Installer les données vocales (vietnamien, cantonais, filipino).</p></section>
+      <section class="bloc"><h3>Sauvegarde</h3>
+      <p class="petit">Tes données restent sur ce téléphone. Exporte de temps en temps, et pour copier vers le téléphone de Mathilde.</p>
+      <div class="rangee"><button class="btn" id="exp">Exporter</button><label class="btn sec">Importer<input type="file" id="imp" accept="application/json" hidden></label></div></section>
+      <section class="bloc"><h3>Appli</h3><p class="petit">Version ${VERSION}. Pour l'installer : menu ⋮ de Chrome › « Ajouter à l'écran d'accueil ».</p>
+      <button class="lien-mini" id="raz">Tout remettre à zéro</button></section>
+      <button class="btn sec" id="fermR">Fermer</button>`, (o) => {
+      $("#fermR", o).onclick = fermerFeuille;
+      $("#exp", o).onclick = () => {
+        const blob = new Blob([JSON.stringify(etat, null, 1)], { type: "application/json" });
+        const a = document.createElement("a");
+        a.href = URL.createObjectURL(blob); a.download = `voyage2027-${new Date().toISOString().slice(0, 10)}.json`; a.click();
+      };
+      $("#imp", o).onchange = async (ev) => {
+        try { const d = JSON.parse(await ev.target.files[0].text()); if (!d.rappels || !d.etapes) throw 0; etat = { ...defaut(), ...d }; sauver(); fermerFeuille(); rendre(); toast("Données importées ✔︎"); }
+        catch { toast("Fichier non reconnu"); }
+      };
+      $("#raz", o).onclick = () => { if (confirm("Effacer toutes les données de l'appli sur ce téléphone ?")) { localStorage.removeItem(CLE); etat = defaut(); fermerFeuille(); rendre(); } };
+    });
+  };
+
+  // ---------- Hors ligne ----------
+  const VERSION = "0.1.0";
+  const majReseau = () => { $("#horsLigne").hidden = navigator.onLine; };
+  window.addEventListener("online", majReseau); window.addEventListener("offline", majReseau); majReseau();
+  if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
+  // Demande au téléphone de ne jamais effacer nos données (photos, voix, carnet) pour faire de la place.
+  if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
+
+  if (!location.hash) location.hash = "#/accueil";
+  rendre();
+})();
