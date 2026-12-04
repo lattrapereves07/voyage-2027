@@ -180,3 +180,13 @@ dl { margin: .5rem 0 0; }
 dt { font-size: .78rem; color: var(--doux); margin-top: .5rem; }
 dd { margin: 0; }
 a.tel { color: var(--lagon); font-weight: 700; }
+
+/* Éditeur de page */
+.miniatures { display: flex; flex-wrap: wrap; gap: .5rem; margin-bottom: .6rem; }
+.mini { position: relative; width: 76px; height: 76px; border-radius: 10px; background: var(--sable); display: flex; align-items: center; justify-content: center; font-size: 2rem; overflow: hidden; }
+.mini img { width: 100%; height: 100%; object-fit: cover; }
+.mini button { position: absolute; top: 2px; right: 2px; border: 0; background: rgba(0,0,0,.55); color: #fff; border-radius: 50%; width: 22px; height: 22px; font-size: .7rem; }
+.humeurs { display: grid; grid-template-columns: repeat(4, 1fr); gap: .5rem; }
+.humeurs button { aspect-ratio: 1; font-size: 2.2rem; border: 3px solid transparent; background: #fff; border-radius: 18px; box-shadow: var(--ombre); }
+.humeurs button.a { border-color: var(--soleil); background: #fff3c4; transform: scale(1.05); }
+.atelier .champ input, .atelier .champ textarea { background: #fff; }

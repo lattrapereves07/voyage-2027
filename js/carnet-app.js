@@ -1,0 +1,403 @@
+// Carnet côté famille : écrire, compresser, mettre en file d'attente hors ligne, publier dès qu'il y a du réseau.
+window.CARNET_APP = (() => {
+  const $ = (s, el = document) => el.querySelector(s);
+  const esc = window.CARNET.esc;
+  const A = () => window.APP; // outils de l'appli (toast, feuille…)
+  const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+  const aujISO = () => { const d = new Date(); return new Date(d - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10); };
+
+  const code = () => localStorage.getItem("carnet-code") || "";
+  const auteurDefaut = () => localStorage.getItem("carnet-auteur") || "Louis";
+
+  // ---------- File d'attente (IndexedDB) ----------
+  const db = new Promise((ok, ko) => {
+    const r = indexedDB.open("voyage2027-carnet", 1);
+    r.onupgradeneeded = () => r.result.createObjectStore("attente", { keyPath: "client_id" });
+    r.onsuccess = () => ok(r.result); r.onerror = () => ko(r.error);
+  });
+  const tx = async (mode, fn) => { const d = await db; return new Promise((ok, ko) => { const t = d.transaction("attente", mode); const res = fn(t.objectStore("attente")); t.oncomplete = () => ok(res && res.result); t.onerror = () => ko(t.error); }); };
+  const attenteTout = () => tx("readonly", (s) => s.getAll());
+  const attenteMettre = (x) => tx("readwrite", (s) => s.put(x));
+  const attenteSuppr = (id) => tx("readwrite", (s) => s.delete(id));
+
+  // ---------- Compression ----------
+  async function compresserImage(fichier, max = 1600, qualite = 0.82) {
+    const bmp = await createImageBitmap(fichier, { imageOrientation: "from-image" });
+    const k = Math.min(1, max / Math.max(bmp.width, bmp.height));
+    const c = document.createElement("canvas");
+    c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k);
+    c.getContext("2d").drawImage(bmp, 0, 0, c.width, c.height);
+    const blob = await new Promise((ok) => c.toBlob(ok, "image/jpeg", qualite));
+    return { blob, w: c.width, h: c.height };
+  }
+
+  function typeVideoSortie() {
+    const t = ["video/mp4;codecs=avc1.42E01E,mp4a.40.2", "video/mp4", "video/webm;codecs=vp9,opus", "video/webm;codecs=vp8,opus", "video/webm"];
+    return t.find((x) => window.MediaRecorder && MediaRecorder.isTypeSupported(x)) || "";
+  }
+
+  // Ré-encode la vidéo en 720p ~2 Mbit/s. Se fait en temps réel : garder l'écran allumé.
+  async function compresserVideo(fichier, progression) {
+    const url = URL.createObjectURL(fichier);
+    const v = document.createElement("video");
+    v.src = url; v.playsInline = true; v.preload = "auto";
+    await new Promise((ok, ko) => { v.onloadedmetadata = ok; v.onerror = () => ko(new Error("Vidéo illisible")); });
+    const duree = v.duration;
+    if (duree > 180) throw new Error("Vidéo trop longue (3 min max). Coupe-la dans la galerie d'abord.");
+    const k = Math.min(1, 1280 / Math.max(v.videoWidth, v.videoHeight));
+    const W = Math.round(v.videoWidth * k / 2) * 2, H = Math.round(v.videoHeight * k / 2) * 2;
+    const c = document.createElement("canvas"); c.width = W; c.height = H;
+    const ctx = c.getContext("2d");
+
+    // vignette (première image)
+    v.currentTime = Math.min(0.5, duree / 2);
+    await new Promise((ok) => { v.onseeked = ok; });
+    ctx.drawImage(v, 0, 0, W, H);
+    const vk = Math.min(1, 640 / Math.max(W, H));
+    const cv = document.createElement("canvas"); cv.width = Math.round(W * vk); cv.height = Math.round(H * vk);
+    cv.getContext("2d").drawImage(c, 0, 0, cv.width, cv.height);
+    const vignette = await new Promise((ok) => cv.toBlob(ok, "image/jpeg", 0.75));
+    v.currentTime = 0;
+    await new Promise((ok) => { v.onseeked = ok; });
+
+    const mime = typeVideoSortie();
+    const petiteDeja = fichier.size < 6 * 1024 * 1024 && /mp4|webm/.test(fichier.type);
+    if (!mime || petiteDeja) {
+      URL.revokeObjectURL(url);
+      return { blob: fichier, vignette, w: v.videoWidth, h: v.videoHeight, type: fichier.type };
+    }
+    const flux = c.captureStream(30);
+    // le son passe par WebAudio, sans sortir dans le haut-parleur
+    let actx;
+    try {
+      actx = new AudioContext();
+      const src = actx.createMediaElementSource(v);
+      const dest = actx.createMediaStreamDestination();
+      src.connect(dest);
+      dest.stream.getAudioTracks().forEach((t) => flux.addTrack(t));
+    } catch { /* vidéo sans son */ }
+    const morceaux = [];
+    const rec = new MediaRecorder(flux, { mimeType: mime, videoBitsPerSecond: 2_000_000, audioBitsPerSecond: 96_000 });
+    rec.ondataavailable = (e) => e.data.size && morceaux.push(e.data);
+    const fini = new Promise((ok) => { rec.onstop = ok; });
+    let actif = true;
+    const dessiner = () => {
+      if (!actif) return;
+      ctx.drawImage(v, 0, 0, W, H);
+      progression && progression(Math.min(1, v.currentTime / duree));
+      v.requestVideoFrameCallback ? v.requestVideoFrameCallback(dessiner) : requestAnimationFrame(dessiner);
+    };
+    v.onended = () => { actif = false; rec.stop(); };
+    rec.start(1000);
+    await v.play();
+    dessiner();
+    await fini;
+    actx && actx.close();
+    URL.revokeObjectURL(url);
+    const blob = new Blob(morceaux, { type: mime.split(";")[0] });
+    if (blob.size > fichier.size && fichier.size < 50 * 1024 * 1024) return { blob: fichier, vignette, w: v.videoWidth, h: v.videoHeight, type: fichier.type };
+    return { blob, vignette, w: W, h: H, type: mime.split(";")[0] };
+  }
+
+  const extDe = (type) => ({ "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp", "video/mp4": "mp4", "video/webm": "webm", "video/quicktime": "mov", "audio/webm": "webm", "audio/mp4": "m4a", "audio/ogg": "ogg", "audio/mpeg": "mp3" }[type.split(";")[0]] || "bin");
+
+  // ---------- Synchronisation ----------
+  let enCours = false;
+  async function synchroniser(silencieux = true) {
+    if (enCours || !navigator.onLine) return;
+    enCours = true;
+    let publies = 0;
+    try {
+      const c = code();
+      const liste = await attenteTout();
+      if (!liste.length) return;
+      if (!c) { if (!silencieux) A().toast("Ajoute le code famille dans ⚙️ du carnet"); return; }
+      for (const item of liste.sort((a, b) => a.cree - b.cree)) {
+        // 1. envoyer les fichiers pas encore envoyés
+        const aEnvoyer = [];
+        item.fichiers.forEach((f, i) => {
+          if (!f.chemin) aEnvoyer.push({ i, cle: "chemin", blob: f.blob, type: f.type });
+          if (f.vignetteBlob && !f.vignette) aEnvoyer.push({ i, cle: "vignette", blob: f.vignetteBlob, type: "image/jpeg" });
+        });
+        if (aEnvoyer.length) {
+          const { fichiers } = await window.CARNET.famille(c, "preparer", { fichiers: aEnvoyer.map((x) => ({ ext: extDe(x.type) })) });
+          for (let k = 0; k < aEnvoyer.length; k++) {
+            const x = aEnvoyer[k], cible = fichiers[k];
+            const r = await fetch(cible.url, { method: "PUT", headers: { "Content-Type": x.type.split(";")[0], "x-upsert": "true" }, body: x.blob });
+            if (!r.ok) throw new Error("Envoi du fichier refusé (" + r.status + ")");
+            item.fichiers[x.i][x.cle] = cible.chemin;
+            await attenteMettre(item); // on garde la progression si le réseau coupe
+          }
+        }
+        // 2. publier la page
+        const medias = item.fichiers.map((f) => ({ type: f.genre, chemin: f.chemin, vignette: f.vignette || null, w: f.w, h: f.h, legende: f.legende || null }));
+        await window.CARNET.famille(c, "publier", { post: { ...item.post, client_id: item.client_id, medias } });
+        await attenteSuppr(item.client_id);
+        publies++;
+      }
+    } catch (e) {
+      if (!silencieux) A().toast("Publication interrompue : " + e.message);
+    } finally {
+      enCours = false;
+      if (publies) { A().toast(publies > 1 ? `${publies} pages publiées ✨` : "Page publiée ✨"); rafraichir(); }
+    }
+  }
+  window.addEventListener("online", () => synchroniser());
+  setTimeout(() => synchroniser(), 3000);
+
+  // ---------- Page Carnet (famille) ----------
+  let vueEl = null;
+  const CACHE = "carnet-cache";
+  function rafraichir() { if (vueEl && location.hash.startsWith("#/carnet")) page(vueEl); }
+
+  async function page(vue) {
+    vueEl = vue;
+    const attente = await attenteTout();
+    let posts = JSON.parse(localStorage.getItem(CACHE) || "[]");
+    const urlsLocales = [];
+    const rendreTout = () => {
+      urlsLocales.forEach(URL.revokeObjectURL); urlsLocales.length = 0;
+      const pagesAttente = attente.sort((a, b) => b.cree - a.cree).map((it) => {
+        const medias = it.fichiers.map((f) => { const u = URL.createObjectURL(f.blob); urlsLocales.push(u); return { type: f.genre, local: u, legende: f.legende }; });
+        return window.CARNET.rendrePost({ ...it.post, medias }, { famille: true, enAttente: true });
+      }).join("");
+      vue.innerHTML = `
+        <section class="bloc">
+          <div class="rangee" style="justify-content:space-between">
+            <button class="btn corail" id="ecrire">✏️ Écrire une page</button>
+            <button class="icon-btn" id="regCarnet" aria-label="Réglages du carnet" style="color:var(--lagon)">⚙️</button>
+          </div>
+          <p class="petit" style="margin-top:.6rem">${attente.length ? `⏳ ${attente.length} page(s) en attente · <button class="lien-mini" id="syncMaint">publier maintenant</button>` : "Tout est publié."}
+            · <a href="carnet.html" target="_blank" rel="noopener">voir la page des proches ↗</a></p>
+          ${code() ? "" : `<p class="petit" style="color:var(--rouge)">Code famille manquant : touche ⚙️ pour pouvoir publier.</p>`}
+        </section>
+        ${pagesAttente}
+        ${posts.map((p) => window.CARNET.rendrePost(p, { famille: true })).join("") || (attente.length ? "" : `<section class="bloc mot"><div class="em">📖</div><p>Le carnet est tout neuf. Première page ?</p></section>`)}`;
+      $("#ecrire", vue).onclick = () => editeur();
+      $("#regCarnet", vue).onclick = reglages;
+      const s = $("#syncMaint", vue); if (s) s.onclick = () => synchroniser(false);
+      window.CARNET.brancher(vue, { nomParDefaut: auteurDefaut(), apres: charger });
+      vue.querySelectorAll("[data-suppost]").forEach((b) => b.onclick = async () => {
+        if (!confirm("Supprimer cette page du carnet, avec ses photos et commentaires ?")) return;
+        try { await window.CARNET.famille(code(), "supprimer_post", { id: b.dataset.suppost }); charger(); } catch (e) { A().toast(e.message); }
+      });
+      vue.querySelectorAll("[data-supcom]").forEach((b) => b.onclick = async () => {
+        try { await window.CARNET.famille(code(), "supprimer_commentaire", { id: b.dataset.supcom }); charger(); } catch (e) { A().toast(e.message); }
+      });
+    };
+    async function charger() {
+      if (!navigator.onLine) return;
+      try { posts = await window.CARNET.chargerPosts(); localStorage.setItem(CACHE, JSON.stringify(posts)); if (vueEl === vue && location.hash.startsWith("#/carnet")) rendreTout(); } catch { /* on garde le cache */ }
+    }
+    rendreTout();
+    charger();
+    synchroniser();
+  }
+
+  function reglages() {
+    A().feuille(`<h2>Réglages du carnet</h2>
+      <label class="champ">Code famille (pour publier)<input id="rCode" value="${esc(code())}" autocomplete="off" autocapitalize="none"></label>
+      <label class="champ">Qui écrit sur ce téléphone ?<select id="rAut">${["Louis", "Mathilde"].map((n) => `<option ${n === auteurDefaut() ? "selected" : ""}>${n}</option>`).join("")}</select></label>
+      <p class="petit" id="rEtat"></p>
+      <div class="rangee"><button class="btn" id="rOk">Enregistrer</button><button class="btn sec" id="rAnn">Fermer</button></div>`, (o) => {
+      $("#rAnn", o).onclick = A().fermerFeuille;
+      $("#rOk", o).onclick = async () => {
+        const c = $("#rCode", o).value.trim().toLowerCase();
+        localStorage.setItem("carnet-auteur", $("#rAut", o).value);
+        if (c && navigator.onLine) {
+          $("#rEtat", o).textContent = "Vérification…";
+          try { await window.CARNET.famille(c, "verifier"); }
+          catch (e) { $("#rEtat", o).textContent = "❌ " + e.message; return; }
+        }
+        localStorage.setItem("carnet-code", c);
+        A().fermerFeuille(); A().toast("C'est noté ✔︎"); rafraichir(); synchroniser();
+      };
+    });
+  }
+
+  // ---------- Éditeur de page ----------
+  const HUMEURS = ["😀", "😂", "🤩", "🥰", "😋", "😴", "😮", "😎", "😢", "😡", "🤒", "🙈", "💪", "🐢", "🌊", "🍦"];
+
+  function editeur() {
+    const e = { auteur: auteurDefaut(), titre: "", jour: aujISO(), lieu: A().lieuActuel() || "", texte: "", isao: [], gommettes: null, fichiers: [], voix: null, occupe: 0 };
+    const o = document.createElement("div");
+    o.className = "atelier"; o.style.overflowY = "auto"; o.style.display = "block";
+    document.body.appendChild(o);
+    const fermer = () => { if (enreg) enreg.stop(); o.remove(); };
+
+    const rendre = () => {
+      o.innerHTML = `
+        <div class="atelier-haut"><button class="btn sec mini" id="eAnn">Annuler</button><b>Nouvelle page</b><button class="btn corail mini" id="eOk" ${e.occupe ? "disabled" : ""}>Publier</button></div>
+        <div class="chips">${["Louis", "Mathilde", "Tous les trois"].map((n) => `<button class="chip ${n === e.auteur ? "actif" : ""}" data-aut="${n}">${n}</button>`).join("")}</div>
+        <label class="champ">Titre<input id="eT" value="${esc(e.titre)}" placeholder="Le jour où Isao a vu une tortue"></label>
+        <div class="deux"><label class="champ">Jour<input type="date" id="eJ" value="${e.jour}"></label><label class="champ">Lieu<input id="eL" value="${esc(e.lieu)}"></label></div>
+        <label class="champ">Récit<textarea id="eX" rows="7" placeholder="Raconte…">${esc(e.texte)}</textarea></label>
+
+        <section class="bloc"><h3>📷 Photos & vidéos</h3>
+          <div class="miniatures" id="eMin">${e.fichiers.map((f, i) => `<div class="mini">${f.genre === "video" ? "🎬" : `<img src="${f.apercu}">`}<button data-supf="${i}">✕</button></div>`).join("")}</div>
+          ${e.occupe ? `<p class="petit">Compression en cours… ${e.progres || ""} Garde l'écran allumé.</p>` : ""}
+          <label class="btn sec" style="display:inline-block">+ Ajouter<input type="file" id="eF" accept="image/*,video/*" multiple hidden></label>
+          <p class="petit">Les photos et vidéos sont allégées automatiquement avant l'envoi.</p>
+        </section>
+
+        <section class="bloc" style="background:#fff8e1"><h3>🧸 Le coin d'Isao</h3>
+          <p class="petit">Comment tu te sens, Isao ? (jusqu'à 3)</p>
+          <div class="humeurs">${HUMEURS.map((h) => `<button data-hum="${h}" class="${e.isao.includes(h) ? "a" : ""}">${h}</button>`).join("")}</div>
+          <div class="rangee" style="margin-top:.8rem">
+            <button class="son ${enreg ? "enreg" : ""}" id="eVoix">${enreg ? "⏹" : "🎙️"}</button>
+            <span class="petit">${enreg ? "J'écoute Isao…" : e.voix ? "Voix d'Isao enregistrée" : "Un petit mot d'Isao ?"}</span>
+            ${e.voix && !enreg ? `<audio src="${e.voix.apercu}" controls style="height:36px;max-width:55%"></audio><button class="lien-mini" id="eVoixSup">effacer</button>` : ""}
+          </div>
+          <div style="margin-top:.8rem">
+            ${e.gommettes ? `<div class="pc-gommettes" style="transform:none">${window.GOMMETTES.rendre(e.gommettes)}</div>` : ""}
+            <button class="btn sec" id="eGom">🎨 ${e.gommettes ? "Modifier le dessin" : "Dessin à gommettes"}</button>
+          </div>
+        </section>`;
+
+      $("#eAnn", o).onclick = () => { if (!e.texte && !e.fichiers.length || confirm("Abandonner cette page ?")) fermer(); };
+      o.querySelectorAll("[data-aut]").forEach((b) => b.onclick = () => { garder(); e.auteur = b.dataset.aut; rendre(); });
+      o.querySelectorAll("[data-hum]").forEach((b) => b.onclick = () => {
+        garder(); const h = b.dataset.hum;
+        e.isao = e.isao.includes(h) ? e.isao.filter((x) => x !== h) : [...e.isao, h].slice(-3);
+        rendre();
+      });
+      o.querySelectorAll("[data-supf]").forEach((b) => b.onclick = () => { garder(); e.fichiers.splice(+b.dataset.supf, 1); rendre(); });
+      $("#eF", o).onchange = async (ev) => {
+        garder();
+        const liste = [...ev.target.files];
+        e.occupe += liste.length; rendre();
+        for (const f of liste) {
+          try {
+            if (f.type.startsWith("video/")) {
+              const r = await compresserVideo(f, (p) => { e.progres = Math.round(p * 100) + " %"; const el = o.querySelector(".bloc .petit"); if (el && e.occupe) el.textContent = `Compression vidéo… ${e.progres} Garde l'écran allumé.`; });
+              e.fichiers.push({ genre: "video", blob: r.blob, type: r.type, vignetteBlob: r.vignette, w: r.w, h: r.h, apercu: URL.createObjectURL(r.vignette) });
+            } else {
+              const r = await compresserImage(f);
+              e.fichiers.push({ genre: "photo", blob: r.blob, type: "image/jpeg", w: r.w, h: r.h, apercu: URL.createObjectURL(r.blob) });
+            }
+          } catch (err) { A().toast(err.message || "Fichier non pris en charge"); }
+          e.occupe--; e.progres = ""; garder(); rendre();
+        }
+      };
+      $("#eVoix", o).onclick = () => { garder(); voixIsao(e, rendre); };
+      const vs = $("#eVoixSup", o); if (vs) vs.onclick = () => { garder(); e.voix = null; rendre(); };
+      $("#eGom", o).onclick = () => { garder(); atelierGommettes(e.gommettes, (sc) => { e.gommettes = sc && sc.items.length ? sc : null; rendre(); }); };
+      $("#eOk", o).onclick = async () => {
+        garder();
+        if (!e.titre && !e.texte && !e.fichiers.length && !e.gommettes && !e.voix && !e.isao.length) { A().toast("La page est vide"); return; }
+        const fichiers = e.fichiers.map(({ genre, blob, type, vignetteBlob, w, h }) => ({ genre, blob, type, vignetteBlob, w, h }));
+        if (e.voix) fichiers.push({ genre: "audio", blob: e.voix.blob, type: e.voix.blob.type || "audio/webm", legende: "La voix d'Isao" });
+        await attenteMettre({
+          client_id: uid(), cree: Date.now(), fichiers,
+          post: { auteur: e.auteur, titre: e.titre.trim(), jour: e.jour, lieu: e.lieu.trim(), texte: e.texte.trim(), isao: e.isao, gommettes: e.gommettes }
+        });
+        fermer();
+        A().toast(navigator.onLine ? "Enregistrée, publication…" : "Enregistrée ✔︎ Elle partira dès qu'il y a du réseau");
+        rafraichir();
+        synchroniser(false);
+      };
+    };
+    const garder = () => {
+      const g = (id) => { const el = $(id, o); return el ? el.value : null; };
+      e.titre = g("#eT") ?? e.titre; e.jour = g("#eJ") || e.jour; e.lieu = g("#eL") ?? e.lieu; e.texte = g("#eX") ?? e.texte;
+    };
+    rendre();
+  }
+
+  // Message vocal d'Isao (60 s max)
+  let enreg = null;
+  async function voixIsao(e, rendre) {
+    if (enreg) { enreg.stop(); return; }
+    try {
+      const flux = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const morceaux = [];
+      const mime = ["audio/webm;codecs=opus", "audio/mp4", "audio/webm"].find((t) => MediaRecorder.isTypeSupported(t)) || "";
+      enreg = new MediaRecorder(flux, mime ? { mimeType: mime, audioBitsPerSecond: 48000 } : undefined);
+      enreg.ondataavailable = (x) => morceaux.push(x.data);
+      const limite = setTimeout(() => enreg && enreg.stop(), 60000);
+      enreg.onstop = () => {
+        clearTimeout(limite);
+        flux.getTracks().forEach((t) => t.stop());
+        const blob = new Blob(morceaux, { type: (mime || "audio/webm").split(";")[0] });
+        e.voix = { blob, apercu: URL.createObjectURL(blob) };
+        enreg = null; rendre();
+      };
+      enreg.start(); rendre();
+    } catch { A().toast("Micro non autorisé"); }
+  }
+
+  // ---------- Atelier de gommettes ----------
+  function atelierGommettes(sceneInit, fini) {
+    const G = window.GOMMETTES;
+    const sc = sceneInit ? structuredClone(sceneInit) : { fond: "plage", items: [] };
+    let sel = sc.items.length - 1, onglet = 0;
+    const o = document.createElement("div"); o.className = "atelier"; document.body.appendChild(o);
+
+    const dessin = () => {
+      $(".atelier-scene", o).innerHTML = G.rendre(sc);
+      const t = o.querySelector(`[data-g="${sel}"]`); if (t) t.classList.add("sel");
+      brancherGlisser();
+    };
+    const rendre = () => {
+      o.innerHTML = `
+        <div class="atelier-haut"><button class="btn sec mini" id="gAnn">Annuler</button><b>Mes gommettes</b><button class="btn corail mini" id="gOk">Fini !</button></div>
+        <div class="atelier-fonds">${Object.entries(G.fonds).map(([k, f]) => `<button data-fond="${k}" class="${k === sc.fond ? "a" : ""}">${f.nom}</button>`).join("")}</div>
+        <div class="atelier-scene"></div>
+        <div class="atelier-outils">${sel >= 0 && sc.items[sel] ? `
+          <button data-o="moins" aria-label="Plus petit">➖</button><button data-o="plus" aria-label="Plus grand">➕</button>
+          <button data-o="gauche" aria-label="Tourner">↺</button><button data-o="droite" aria-label="Tourner">↻</button>
+          <button data-o="dessus" aria-label="Au premier plan">⬆️</button><button data-o="suppr" aria-label="Enlever">🗑️</button>` : `<span class="petit">Touche une gommette pour la poser, glisse-la avec le doigt.</span>`}</div>
+        <div class="atelier-fonds">${G.palette.map((ligne, i) => `<button data-onglet="${i}" class="${i === onglet ? "a" : ""}">${ligne[0]}</button>`).join("")}</div>
+        <div class="atelier-palette">${G.palette[onglet].map((em) => `<button data-em="${em}">${em}</button>`).join("")}</div>`;
+      dessin();
+      $("#gAnn", o).onclick = () => o.remove();
+      $("#gOk", o).onclick = () => { o.remove(); fini(sc); };
+      o.querySelectorAll("[data-fond]").forEach((b) => b.onclick = () => { sc.fond = b.dataset.fond; rendre(); });
+      o.querySelectorAll("[data-onglet]").forEach((b) => b.onclick = () => { onglet = +b.dataset.onglet; rendre(); });
+      o.querySelectorAll("[data-em]").forEach((b) => b.onclick = () => {
+        sc.items.push({ e: b.dataset.em, x: Math.round(80 + Math.random() * 140), y: Math.round(60 + Math.random() * 80), s: 1, r: 0 });
+        sel = sc.items.length - 1; rendre();
+      });
+      o.querySelectorAll("[data-o]").forEach((b) => b.onclick = () => {
+        const it = sc.items[sel]; if (!it) return;
+        ({ moins: () => it.s = Math.max(.4, +(it.s - .2).toFixed(1)), plus: () => it.s = Math.min(3.5, +(it.s + .25).toFixed(2)),
+           gauche: () => it.r -= 15, droite: () => it.r += 15,
+           dessus: () => { sc.items.splice(sel, 1); sc.items.push(it); sel = sc.items.length - 1; },
+           suppr: () => { sc.items.splice(sel, 1); sel = -1; } })[b.dataset.o]();
+        rendre();
+      });
+    };
+    function brancherGlisser() {
+      const svg = $(".atelier-scene svg", o);
+      let drag = null;
+      const pt = (ev) => { const p = svg.createSVGPoint(); p.x = ev.clientX; p.y = ev.clientY; return p.matrixTransform(svg.getScreenCTM().inverse()); };
+      svg.addEventListener("pointerdown", (ev) => {
+        const t = ev.target.closest("[data-g]");
+        if (!t) { if (sel !== -1) { sel = -1; rendre(); } return; }
+        const i = +t.dataset.g;
+        if (i !== sel) { sel = i; o.querySelectorAll(".atelier-scene text").forEach((x) => x.classList.toggle("sel", x === t)); rendreOutils(); }
+        const p = pt(ev); drag = { t, dx: p.x - sc.items[i].x, dy: p.y - sc.items[i].y };
+        svg.setPointerCapture(ev.pointerId);
+      });
+      svg.addEventListener("pointermove", (ev) => {
+        if (!drag) return;
+        const p = pt(ev), it = sc.items[sel];
+        it.x = Math.round(Math.max(0, Math.min(G.W, p.x - drag.dx))); it.y = Math.round(Math.max(0, Math.min(G.H, p.y - drag.dy)));
+        drag.t.setAttribute("x", it.x); drag.t.setAttribute("y", it.y);
+        drag.t.setAttribute("transform", `rotate(${it.r} ${it.x} ${it.y})`);
+      });
+      const fin = () => { drag = null; };
+      svg.addEventListener("pointerup", fin); svg.addEventListener("pointercancel", fin);
+    }
+    function rendreOutils() {
+      // redessine seulement la barre d'outils (pour garder le glisser fluide)
+      const scene = $(".atelier-scene", o).innerHTML;
+      rendre();
+      $(".atelier-scene", o).innerHTML = scene; brancherGlisser();
+      o.querySelectorAll(".atelier-scene text").forEach((x) => x.classList.toggle("sel", +x.dataset.g === sel));
+    }
+    rendre();
+  }
+
+  return { page, synchroniser, enAttente: async () => (await attenteTout()).length };
+})();

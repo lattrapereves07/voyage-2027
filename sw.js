@@ -1,11 +1,13 @@
 // Service worker : l'appli entière est gardée sur le téléphone, sans date d'expiration.
 // Elle marche hors ligne même après des jours ou des semaines sans l'ouvrir.
 // Pour publier une mise à jour : changer VERSION.
-const VERSION = "v0.1.0";
+const VERSION = "v0.2.0";
 const CACHE = "voyage2027-" + VERSION;
 const FICHIERS = [
   "./", "index.html", "styles.css", "manifest.webmanifest",
   "js/app.js", "js/data-langues.js", "js/data-infos.js",
+  "js/config.js", "js/gommettes.js", "js/carnet-commun.js", "js/carnet-app.js",
+  "carnet.css", "carnet.html", "fonts/patrick-hand-latin.woff2", "fonts/patrick-hand-latin-ext.woff2",
   "icons/icon.svg", "icons/icon-192.png", "icons/icon-512.png", "icons/icon-maskable-512.png"
 ];
 
@@ -15,13 +17,27 @@ self.addEventListener("install", (e) => {
 
 self.addEventListener("activate", (e) => {
   // On ne supprime l'ancienne version qu'une fois la nouvelle entièrement en cache.
-  e.waitUntil(caches.keys().then((cles) => Promise.all(cles.filter((k) => k.startsWith("voyage2027-") && k !== CACHE).map((k) => caches.delete(k))))
+  e.waitUntil(caches.keys().then((cles) => Promise.all(cles.filter((k) => k.startsWith("voyage2027-v") && k !== CACHE).map((k) => caches.delete(k))))
     .then(() => self.clients.claim()));
 });
 
 self.addEventListener("fetch", (e) => {
   const req = e.request;
-  if (req.method !== "GET" || new URL(req.url).origin !== location.origin) return;
+  if (req.method !== "GET") return;
+  const u = new URL(req.url);
+  // Photos et vidéos du carnet : gardées sur le téléphone une fois vues (cache séparé, jamais vidé par une mise à jour)
+  if (u.hostname.endsWith(".supabase.co") && u.pathname.includes("/storage/v1/object/public/")) {
+    if (req.headers.has("range")) return; // lecture vidéo par morceaux : on laisse passer
+    e.respondWith(caches.open("voyage2027-medias").then(async (c) => {
+      const enCache = await c.match(req);
+      if (enCache) return enCache;
+      const r = await fetch(req);
+      if (r.ok) c.put(req, r.clone());
+      return r;
+    }));
+    return;
+  }
+  if (u.origin !== location.origin) return;
   // Cache d'abord (instantané, hors ligne), mise à jour discrète en arrière-plan si le réseau répond.
   e.respondWith(caches.open(CACHE).then(async (c) => {
     const enCache = await c.match(req, { ignoreSearch: true }) || (req.mode === "navigate" ? await c.match("index.html") : null);
