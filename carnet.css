@@ -4,12 +4,16 @@
 @font-face { font-family: "Patrick Hand"; font-display: swap; src: url(fonts/patrick-hand-latin-ext.woff2) format("woff2");
   unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+1E00-1E9F, U+1EF2-1EFF, U+20A0-20AB, U+20AD-20C4; }
 
-:root { --main: "Patrick Hand", "Comic Sans MS", "Chalkboard SE", cursive; --creme: #fffaf0; --kraft: #e9dcc3; --encre-c: #2b2a33; }
+:root { --main: "Patrick Hand", "Comic Sans MS", "Chalkboard SE", cursive; --creme: #fffaf0; --kraft: #e9dcc3; --encre-c: #2b2a33;
+  --grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .32 0 0 0 0 .24 0 0 0 0 .12 .55 0 0 0 -.18'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  --dechire-bas: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 14' preserveAspectRatio='none'%3E%3Cpath d='M0%200%20H200%20V8%20L195%203.0%20L190%2011.3%20L185%205.6%20L180%204.9%20L175%209.6%20L170%207.8%20L165%206.0%20L160%209.8%20L155%209.8%20L150%207.9%20L145%209.2%20L140%208.7%20L135%2010.4%20L130%205.2%20L125%206.4%20L120%209.4%20L115%209.3%20L110%203.5%20L105%209.2%20L100%207.2%20L95%2011.3%20L90%2010.3%20L85%204.1%20L80%207.6%20L75%2011.3%20L70%209.2%20L65%208.8%20L60%208.2%20L55%2011.2%20L50%2011.2%20L45%206.4%20L40%206.0%20L35%2010.5%20L30%206.0%20L25%204.4%20L20%205.7%20L15%206.9%20L10%205.7%20L5%2011.4%20L0%208.0%20Z'/%3E%3C/svg%3E");
+  --dechire-haut: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 14' preserveAspectRatio='none'%3E%3Cpath d='M0%2014%20H200%20V6%20L195%201.0%20L190%201.6%20L185%204.4%20L180%202.7%20L175%205.1%20L170%207.3%20L165%204.7%20L160%201.4%20L155%201.5%20L150%208.8%20L145%208.1%20L140%201.8%20L135%207.1%20L130%201.6%20L125%206.3%20L120%204.4%20L115%207.4%20L110%202.9%20L105%208.1%20L100%201.6%20L95%208.5%20L90%203.3%20L85%203.1%20L80%207.7%20L75%202.8%20L70%203.7%20L65%207.8%20L60%203.2%20L55%208.2%20L50%206.9%20L45%202.8%20L40%206.0%20L35%202.1%20L30%204.8%20L25%207.5%20L20%202.4%20L15%205.9%20L10%204.6%20L5%206.8%20L0%206%20Z'/%3E%3C/svg%3E");
+}
 
 .page-carnet {
   position: relative; background: var(--creme); border-radius: 6px; padding: 1.6rem 1.1rem 1.1rem; margin: 1.6rem .2rem;
-  box-shadow: 0 1px 2px rgba(0,0,0,.08), 0 6px 18px rgba(80,60,20,.12); color: var(--encre-c);
-  background-image: repeating-linear-gradient(transparent 0 27px, rgba(11,122,138,.08) 27px 28px);
+  box-shadow: 0 0 0 4px #fff, 0 4px 0 4px rgba(90,60,20,.08), 2px 12px 22px -6px rgba(58,42,16,.38); color: var(--encre-c);
+  background-image: var(--grain), repeating-linear-gradient(transparent 0 27px, rgba(11,122,138,.08) 27px 28px);
 }
 .page-carnet:nth-of-type(odd) { transform: rotate(-.5deg); }
 .page-carnet:nth-of-type(even) { transform: rotate(.4deg); }
@@ -37,31 +41,31 @@
 .pc-medias > :nth-child(odd) { transform: rotate(-1.6deg); }
 .pc-medias > :nth-child(even) { transform: rotate(1.4deg); }
 
-.pc-gommettes { margin: 1rem auto; max-width: 420px; border: 3px solid #fff; box-shadow: 0 3px 10px rgba(0,0,0,.15); border-radius: 10px; overflow: hidden; transform: rotate(.8deg); }
+.pc-gommettes { margin: 1rem auto; max-width: 420px; box-shadow: 0 0 0 4px #fff, 2px 8px 14px -4px rgba(58,42,16,.35); border-radius: 12px; overflow: hidden; transform: rotate(.8deg); }
 .pc-gommettes svg { display: block; width: 100%; height: auto; }
 
 .pc-isao {
-  display: inline-flex; align-items: center; gap: .6rem; background: #fff3c4; border: 2px dashed #ffb627; border-radius: 30px;
+  display: inline-flex; align-items: center; gap: .6rem; background: var(--grain), #fff3c4; border: 0; box-shadow: 0 0 0 2.5px #fff, 1px 4px 8px -3px rgba(58,42,16,.3); border-radius: 30px;
   padding: .35rem .9rem; margin: .4rem 0 .6rem; transform: rotate(-1deg);
 }
 .pc-isao-lib { font-family: var(--main); font-size: 1.05rem; color: #9a6b3c; }
 .pc-isao-em { font-size: 1.7rem; letter-spacing: .1rem; }
-.pc-voix { display: flex; flex-direction: column; gap: .3rem; background: #e8f4f6; border-radius: 14px; padding: .6rem .8rem; margin: .4rem 0 .8rem; font-family: var(--main); font-size: 1.05rem; color: #0b7a8a; }
+.pc-voix { display: flex; flex-direction: column; gap: .3rem; background: var(--grain), #e8f4f6; box-shadow: 0 0 0 2.5px #fff, 1px 4px 8px -3px rgba(58,42,16,.25); border-radius: 14px; padding: .6rem .8rem; margin: .4rem 0 .8rem; font-family: var(--main); font-size: 1.05rem; color: #0b7a8a; }
 .pc-voix audio { width: 100%; height: 36px; }
 
 .pc-reactions { display: flex; flex-wrap: wrap; gap: .35rem; margin: .9rem 0 .5rem; border-top: 1.5px dashed var(--kraft); padding-top: .8rem; }
-.pc-reac { border: 1.5px solid var(--kraft); background: #fff; border-radius: 99px; padding: .25rem .6rem; font-size: 1.05rem; cursor: pointer; }
-.pc-reac.a { border-color: #f2547d; background: #fff0ea; }
+.pc-reac { border: 0; background: var(--grain), #fff; box-shadow: 0 0 0 2px #fff, 1px 3px 6px -2px rgba(58,42,16,.3); border-radius: 99px; padding: .25rem .6rem; font-size: 1.05rem; cursor: pointer; }
+.pc-reac.a { background: var(--grain), #ffe0e6; transform: rotate(-3deg); }
 .pc-reac b { font-size: .8rem; color: #c9503c; }
 .pc-coms { margin-top: .4rem; }
-.pc-com { background: #fff; border-radius: 12px; padding: .5rem .7rem; margin: .4rem 0; font-size: .95rem; box-shadow: 0 1px 3px rgba(0,0,0,.06); }
+.pc-com { background: var(--grain), #fff; border-radius: 12px; padding: .5rem .7rem; margin: .5rem 0; font-size: .95rem; box-shadow: 0 0 0 2px #fff, 1px 3px 7px -3px rgba(58,42,16,.3); }
 .pc-com b { font-family: var(--main); font-size: 1.05rem; color: #0b7a8a; font-weight: 400; }
 .pc-quand { font-size: .75rem; color: #9a9184; }
 .pc-sup, .pc-supposte { background: none; border: 0; color: #b0a796; font-size: .8rem; cursor: pointer; text-decoration: underline; }
 .pc-sup { float: right; text-decoration: none; }
 .pc-form { display: grid; gap: .4rem; margin-top: .6rem; }
-.pc-form input, .pc-form textarea { border: 1.5px solid var(--kraft); border-radius: 10px; padding: .5rem .6rem; font: inherit; background: #fff; }
-.pc-envoyer { justify-self: end; border: 0; background: #f2547d; color: #fff; border-radius: 99px; padding: .45rem 1rem; font-family: var(--main); font-size: 1.1rem; cursor: pointer; }
+.pc-form input, .pc-form textarea { border: 0; box-shadow: inset 0 0 0 2px rgba(16,38,46,.13); border-radius: 10px; padding: .5rem .6rem; font: inherit; background: #fff; }
+.pc-envoyer { justify-self: end; border: 0; background: var(--grain), #f2547d; box-shadow: 0 0 0 2.5px #fff, 0 4px 0 2.5px rgba(16,38,46,.14), 1px 7px 10px -2px rgba(58,42,16,.3); color: #fff; border-radius: 99px; padding: .45rem 1rem; font-family: var(--main); font-size: 1.1rem; cursor: pointer; }
 .pc-alerte { font-size: .8rem; color: #c9503c; margin-top: .3rem; }
 
 /* Éditeur de gommettes (papier découpé) */
