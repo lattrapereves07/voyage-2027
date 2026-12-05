@@ -210,6 +210,31 @@
     return { prevu, parcouru, pays: pays.size, jour, mots, rappelsRestants, etapeActuelle: datees.filter((e) => versDate(e.du) <= today).pop() };
   }
 
+  const DEVISES = { PHP: ["🇵🇭", "pesos"], HKD: ["🇭🇰", "dollars HK"], VND: ["🇻🇳", "dongs"], THB: ["🇹🇭", "bahts"], IDR: ["🇮🇩", "roupies"] };
+  function deviseActuelle() {
+    if (etat.devise) return etat.devise;
+    const e = stats().etapeActuelle, p = e ? coord(e)[2] : null;
+    return { HK: "HKD", PH: "PHP", VN: "VND", TH: "THB", ID: "IDR" }[p] || "PHP";
+  }
+  const numFr = (v) => parseFloat(String(v).replace(/[\s\u202f\u00a0]/g, "").replace(",", ".")) || 0;
+  const fmtDev = (v, d) => (d === "VND" || d === "IDR") ? fmtNb(Math.round(v / 100) * 100) : d === "EUR" ? (Math.round(v * 100) / 100).toLocaleString("fr-FR") : fmtNb(Math.round(v));
+  // Mini convertisseur : € ⇄ devise locale (accueil)
+  function miniConv() {
+    const d = deviseActuelle();
+    return `<section class="conv-mini">
+      <div class="cm-tete"><h2>💱 Convertir</h2><select id="cmDev" aria-label="Devise">${Object.entries(DEVISES).map(([k, [dr]]) => `<option value="${k}" ${k === d ? "selected" : ""}>${dr} ${k}</option>`).join("")}</select></div>
+      <div class="cm-lignes"><label><input id="cmEur" inputmode="decimal" value="10"><span>€</span></label><b>⇄</b><label><input id="cmLoc" inputmode="decimal"><span>${d}</span></label></div>
+      <p class="petit">1 € ≈ ${fmtDev(etat.taux[d], d)} ${DEVISES[d][1]} · taux approximatif, modifiable dans Récap › Argent</p></section>`;
+  }
+  function brancherMiniConv() {
+    const sel = $("#cmDev"); if (!sel) return;
+    const e = $("#cmEur"), l = $("#cmLoc"), d = () => sel.value;
+    const deEur = () => { l.value = fmtDev(numFr(e.value) * etat.taux[d()], d()); };
+    e.oninput = deEur; l.oninput = () => { e.value = fmtDev(numFr(l.value) / etat.taux[d()], "EUR"); };
+    sel.onchange = () => { etat.devise = sel.value; sauver(); rendre(); };
+    deEur();
+  }
+
   function paysActuel() {
     const e = stats().etapeActuelle;
     const p = e ? coord(e)[2] : null;
@@ -270,6 +295,7 @@
         <div class="txt"><small>Mot du jour · ${esc(window.LANGUES[lang].nom.split(" ")[0])}</small><b class="${motDuJour[lang].t.length > 13 ? "long" : ""}">${esc(motDuJour[lang].t)}</b><span>${esc(motDuJour.fr)}</span></div>
         ${etat.son ? `<button class="son" id="sonJour" aria-label="Écouter">${ICONES.son}</button>` : ""}
       </section>
+      ${miniConv()}
       <section class="carte-bloc">
         <h2>Notre route</h2>
         ${carteSVG()}
@@ -280,7 +306,7 @@
         ${prochains.length ? prochains.map(rappelHTML).join("") : `<p class="vide">Tout est fait 🎉</p>`}
       </section>`;
     if (etat.son) $("#sonJour").onclick = () => parler(lang, motDuJour);
-    brancherRappels();
+    brancherRappels(); brancherMiniConv();
   }
 
   function carteSVG() {
@@ -740,11 +766,13 @@
     const devises = Object.keys(etat.taux);
     zone.innerHTML = `<section class="bloc"><h3>Convertisseur</h3>
       <div class="conv-ligne"><input id="cEur" inputmode="decimal" value="10"><span>EUR</span></div>
-      ${devises.map((d) => `<div class="conv-ligne"><input data-d="${d}" inputmode="decimal"><span>${d}</span></div>`).join("")}
+      ${devises.map((d) => `<div class="conv-ligne"><input data-d="${d}" inputmode="decimal"><span>${(DEVISES[d] || [""])[0]} ${d}</span></div>`).join("")}
+      <div class="chips" style="margin:.4rem 0 0">${[1, 5, 10, 20, 50, 100].map((v) => `<button class="chip" data-vite="${v}">${v} €</button>`).join("")}</div>
       <p class="petit">Tape un montant dans n'importe quelle case.</p></section>
       <section class="bloc"><details><summary>Taux utilisés (1 € = …)</summary>
       ${devises.map((d) => `<label class="champ">${d}<input data-t="${d}" inputmode="decimal" value="${etat.taux[d]}"></label>`).join("")}
-      <p class="petit">Taux approximatifs, à mettre à jour quand tu as du réseau.</p></details></section>`;
+      <p class="petit">Taux approximatifs (déc. 2026), à corriger si besoin. Ils restent enregistrés sur le téléphone.</p>
+      <button class="btn sec mini" id="tauxRaz">Remettre les taux de départ</button></details></section>`;
     const eur = $("#cEur"), champs = zone.querySelectorAll("[data-d]");
     const num = (v) => parseFloat(String(v).replace(/\s/g, "").replace(",", ".")) || 0;
     const fmt = (v, d) => (d === "VND" || d === "IDR") ? fmtNb(v) : (Math.round(v * 100) / 100).toLocaleString("fr-FR");
@@ -756,6 +784,8 @@
       champs.forEach((x) => { if (x !== c) x.value = fmt(e * etat.taux[x.dataset.d], x.dataset.d); });
     });
     zone.querySelectorAll("[data-t]").forEach((t) => t.onchange = () => { const v = num(t.value); if (v > 0) { etat.taux[t.dataset.t] = v; sauver(); depuisEur(num(eur.value)); } });
+    zone.querySelectorAll("[data-vite]").forEach((b) => b.onclick = () => { eur.value = b.dataset.vite; depuisEur(+b.dataset.vite); });
+    $("#tauxRaz", zone).onclick = () => { etat.taux = { ...window.TAUX_DEFAUT }; sauver(); rendre(); toast("Taux de départ remis"); };
     depuisEur(10);
   }
 
@@ -796,7 +826,7 @@
   };
 
   // ---------- Hors ligne ----------
-  const VERSION = "0.8.0";
+  const VERSION = "0.9.0";
   const majReseau = () => { $("#horsLigne").hidden = navigator.onLine; };
   window.addEventListener("online", majReseau); window.addEventListener("offline", majReseau); majReseau();
   if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
