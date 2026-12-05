@@ -4,7 +4,7 @@
 
 window.LANGUES = {
   ceb: { nom: "Cebuano (bisaya)", drapeau: "🇵🇭", ou: "Cebu, Moalboal, Mactan, Bohol, Siquijor",
-         voix: ["fil-PH", "fil", "tl-PH", "tl"], voixNote: "Pas de voix cebuano sur Android : voix filipino approximative. Le mieux : faire enregistrer un habitant 🎙️" },
+         voix: ["fil-PH", "fil", "tl-PH", "tl"], voixNote: "" },
   vi:  { nom: "Vietnamien", drapeau: "🇻🇳", ou: "Vietnam (phonétique du Sud, Hô Chi Minh)",
          voix: ["vi-VN", "vi"], voixNote: "" },
   yue: { nom: "Cantonais", drapeau: "🇭🇰", ou: "Hong Kong",

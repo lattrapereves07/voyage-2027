@@ -84,6 +84,9 @@
   }
 
   let audioEnCours = null;
+  // Voix enregistrées par de vraies voix natives (fichiers audio/ de l'appli, gardés hors ligne)
+  let _indexVoix = null;
+  const indexVoix = () => _indexVoix || (_indexVoix = fetch("audio/index.json").then((r) => r.ok ? r.json() : {}).catch(() => ({})));
   async function parler(lang, mot) {
     if (!etat.son) return;
     if (audioEnCours) { audioEnCours.pause(); audioEnCours = null; }
@@ -93,6 +96,8 @@
       audioEnCours.play();
       return;
     }
+    const studio = (await indexVoix())[`${lang}:${mot.id}`];
+    if (studio) { audioEnCours = new Audio(studio); audioEnCours.play().catch(() => toast("Son indisponible hors ligne pour l'instant")); return; }
     if (!window.speechSynthesis) { toast("Pas de synthèse vocale sur cet appareil"); return; }
     speechSynthesis.cancel();
     const texte = mot[lang].t.replace(/…/g, "");
@@ -971,7 +976,7 @@
   };
 
   // ---------- Hors ligne ----------
-  const VERSION = "0.11.0";
+  const VERSION = "0.12.0";
   const majReseau = () => { $("#horsLigne").hidden = navigator.onLine; };
   window.addEventListener("online", majReseau); window.addEventListener("offline", majReseau); majReseau();
   if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
