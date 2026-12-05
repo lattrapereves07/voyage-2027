@@ -1,0 +1,18 @@
+{
+"ceb:attendez": "audio/ceb/attendez.mp3",
+"ceb:aurevoir": "audio/ceb/aurevoir.mp3",
+"ceb:bonjour": "audio/ceb/bonjour.mp3",
+"ceb:bonjour-matin": "audio/ceb/bonjour-matin.mp3",
+"ceb:bonsoir": "audio/ceb/bonsoir.mp3",
+"ceb:daccord": "audio/ceb/daccord.mp3",
+"ceb:derien": "audio/ceb/derien.mp3",
+"ceb:jesaispas": "audio/ceb/jesaispas.mp3",
+"ceb:merci": "audio/ceb/merci.mp3",
+"ceb:merci-beaucoup": "audio/ceb/merci-beaucoup.mp3",
+"ceb:non": "audio/ceb/non.mp3",
+"ceb:oui": "audio/ceb/oui.mp3",
+"ceb:pardon": "audio/ceb/pardon.mp3",
+"ceb:pasdeprobleme": "audio/ceb/pasdeprobleme.mp3",
+"ceb:repetez": "audio/ceb/repetez.mp3",
+"ceb:svp": "audio/ceb/svp.mp3"
+}
