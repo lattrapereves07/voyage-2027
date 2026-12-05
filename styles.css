@@ -106,14 +106,6 @@ body.sans-tete main { padding-top: 0; }
 .etiquette-mot b.long { font-size: 1.45rem; }
 .etiquette-mot span { font-size: .9rem; font-weight: 600; }
 
-.carte-bloc { margin: 1.8rem 0 0; position: relative; }
-.carte-bloc h2 { margin-bottom: .6rem; }
-.carte-svg { width: 100%; height: auto; display: block; border-radius: 22px; border: 2.5px solid var(--encre); box-shadow: var(--gomme); }
-.carte-svg .lbl { font: 600 12px Fredoka, sans-serif; fill: #fff; paint-order: stroke; stroke: #0b6f7c; stroke-width: 3px; }
-.carte-bloc::before { content: ""; position: absolute; right: 24px; top: 1.9rem; width: 70px; height: 22px; z-index: 1; transform: rotate(6deg);
-  background: repeating-linear-gradient(45deg, rgba(255,182,39,.85) 0 7px, rgba(255,232,170,.85) 7px 14px); }
-.pt { display: inline-block; width: 11px; height: 11px; border-radius: 50%; border: 2px solid var(--encre); vertical-align: -1px; margin: 0 .2rem 0 .5rem; }
-.pt.plein { background: var(--hibiscus); margin-left: 0; }
 
 .section { margin-top: 1.8rem; }
 .titre-ligne { display: flex; justify-content: space-between; align-items: baseline; }
@@ -270,8 +262,6 @@ html, body { background: var(--grain), var(--papier); }
 .tuile { border: 0; background: var(--grain), var(--c); border-radius: 14px 18px 12px 20px; }
 .etiquette-mot { background: var(--grain), var(--hibiscus); box-shadow: var(--gomme); }
 .etiquette-mot::before { box-shadow: inset 0 0 0 2.5px rgba(16,38,46,.5); }
-.carte-svg { border: 0; box-shadow: var(--gomme); border-radius: 18px; }
-.pt { border-color: rgba(16,38,46,.6); }
 
 .bloc { background: var(--grain), var(--sable); box-shadow: 1px 4px 10px -4px rgba(58,42,16,.3); }
 .chip { border: 0; background: var(--grain), #fff; box-shadow: var(--gomme-doux); }

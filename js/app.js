@@ -296,51 +296,12 @@
         ${etat.son ? `<button class="son" id="sonJour" aria-label="Écouter">${ICONES.son}</button>` : ""}
       </section>
       ${miniConv()}
-      <section class="carte-bloc">
-        <h2>Notre route</h2>
-        ${carteSVG()}
-        <p class="petit"><span class="pt plein"></span> étapes datées <span class="pt vide"></span> envies, rien n'est figé</p>
-      </section>
       <section class="section">
         <div class="titre-ligne"><h2>À ne pas oublier</h2><a href="#/recap" class="lien">Tout voir</a></div>
         ${prochains.length ? prochains.map(rappelHTML).join("") : `<p class="vide">Tout est fait 🎉</p>`}
       </section>`;
     if (etat.son) $("#sonJour").onclick = () => parler(lang, motDuJour);
     brancherRappels(); brancherMiniConv();
-  }
-
-  function carteSVG() {
-    const pts = etat.etapes.map((e) => ({ e, c: coord(e) })).filter((p) => p.c && p.c[2] !== "FR");
-    if (!pts.length) return "<p class='petit'>Ajoute des étapes pour voir la carte.</p>";
-    let minLat = Math.min(...pts.map((p) => p.c[0])), maxLat = Math.max(...pts.map((p) => p.c[0]));
-    let minLon = Math.min(...pts.map((p) => p.c[1])), maxLon = Math.max(...pts.map((p) => p.c[1]));
-    const marge = 2.2; minLat -= marge; maxLat += marge; minLon -= marge; maxLon += marge;
-    const W = 360, H = 260;
-    const sc = Math.min(W / (maxLon - minLon), H / (maxLat - minLat));
-    const ox = (W - (maxLon - minLon) * sc) / 2, oy = (H - (maxLat - minLat) * sc) / 2;
-    const xy = (c) => [ox + (c[1] - minLon) * sc, oy + (maxLat - c[0]) * sc];
-    const today = auj();
-    const datees = etapesDatees().filter((e) => coord(e)[2] !== "FR");
-    let trace = "";
-    for (let i = 1; i < datees.length; i++) {
-      const [x1, y1] = xy(coord(datees[i - 1])), [x2, y2] = xy(coord(datees[i]));
-      const fait = versDate(datees[i].du) <= today;
-      const mx = (x1 + x2) / 2 + (y2 - y1) * .25, my = (y1 + y2) / 2 - (x2 - x1) * .25;
-      trace += `<path d="M${x1},${y1} Q${mx},${my} ${x2},${y2}" fill="none" stroke="${fait ? "#ffb627" : "#ffffff"}" stroke-width="2.5" stroke-dasharray="${fait ? "0" : "2 7"}" stroke-linecap="round"/>`;
-    }
-    let r = 11; const rnd = () => (r = r * 16807 % 2147483647) / 2147483647;
-    const vagues = Array.from({ length: 16 }, () => { const x = rnd() * W, y = rnd() * H; return `<path d="M${x} ${y} q5 -4 10 0 t10 0" fill="none" stroke="#bff1f0" stroke-width="1.6" opacity=".45" stroke-linecap="round"/>`; }).join("");
-    const vus = new Set();
-    const points = pts.map(({ e, c }) => {
-      const [x, y] = xy(c);
-      const date = !!e.du;
-      const nom = e.lieu.replace(/ \(.*\)/, "");
-      const ile = `<ellipse cx="${x}" cy="${y + 2}" rx="${date ? 11 : 8}" ry="${date ? 7 : 5}" fill="#f4dca5" opacity="${date ? 1 : .6}" filter="url(#cPli)"/>`;
-      const label = vus.has(e.lieu) ? "" : `<text x="${x + 13}" y="${y + 5}" class="lbl">${esc(nom)}</text>`;
-      vus.add(e.lieu);
-      return ile + (date ? `<circle cx="${x}" cy="${y}" r="5.5" fill="#f2547d" stroke="#fff" stroke-width="2" filter="url(#cPli)"/>` : `<circle cx="${x}" cy="${y}" r="4" fill="none" stroke="#10262e" stroke-width="1.8"/>`) + label;
-    }).join("");
-    return `<svg class="carte-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="Carte des étapes"><defs><filter id="cPli" x="-30%" y="-30%" width="160%" height="160%"><feDropShadow dx="0" dy="1.5" stdDeviation="1" flood-color="#06323c" flood-opacity=".45"/></filter></defs><rect width="${W}" height="${H}" fill="#1d7f9c"/>${vagues}${trace}${points}</svg>`;
   }
 
   // ---------- Page Langues ----------
@@ -826,7 +787,7 @@
   };
 
   // ---------- Hors ligne ----------
-  const VERSION = "0.9.0";
+  const VERSION = "0.9.1";
   const majReseau = () => { $("#horsLigne").hidden = navigator.onLine; };
   window.addEventListener("online", majReseau); window.addEventListener("offline", majReseau); majReseau();
   if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
