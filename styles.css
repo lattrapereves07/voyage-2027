@@ -336,3 +336,15 @@ html, body { background: var(--grain), var(--papier); }
 .quiz-choix.mots button { aspect-ratio: auto; min-height: 5.2rem; font-size: 1rem; padding: .6rem; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .2rem; }
 .quiz-choix.mots b { font: 700 1.25rem/1.1 var(--titre); color: var(--lagon); }
 .quiz-choix.mots small { color: var(--doux); font-weight: 600; }
+
+/* Recherche rapide */
+.recherche input { width: 100%; border: 0; border-radius: 16px; padding: .85rem 1rem .85rem 2.6rem; font: 600 1.15rem var(--titre); background: #fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%230b7a8a' stroke-width='2.6' stroke-linecap='round'%3E%3Ccircle cx='11' cy='11' r='6.5'/%3E%3Cpath d='M16 16l4.5 4.5'/%3E%3C/svg%3E") .8rem 50% / 1.3rem no-repeat; box-shadow: var(--gomme); margin-bottom: .9rem; }
+.recherche input:focus { outline: none; box-shadow: 0 0 0 3px #fff, 0 0 0 5.5px var(--lagon), 2px 7px 12px -2px rgba(58,42,16,.3); }
+.resultat { padding: .8rem .9rem; margin-bottom: .7rem; }
+.res-tete { display: flex; align-items: center; gap: .5rem; margin-bottom: .3rem; }
+.res-tete .em { font-size: 1.7rem; } .res-tete .fr { font: 1.25rem var(--main); color: var(--doux); }
+.res-ligne { display: flex; align-items: center; gap: .55rem; padding: .35rem 0; border-top: 2px dashed rgba(16,38,46,.08); }
+.res-ligne:first-of-type { border-top: 0; }
+.res-ligne .dr { font-size: 1.3rem; } .res-ligne .txt { flex: 1; }
+.res-ligne b { display: block; color: var(--lagon); font: 700 1.25rem/1.15 var(--titre); }
+.son.mini-son { width: 42px; height: 42px; } .son.mini-son .ico { width: 20px; height: 20px; }

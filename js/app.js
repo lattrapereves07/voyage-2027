@@ -322,7 +322,7 @@
     const L = window.LANGUES;
     $("#titre").textContent = "Langues";
     const lang = etat.langue;
-    const modes = [["apprendre", "Apprendre"], ["isao", "Jeu d'Isao"], ["quiz", "Quiz"], ["montrer", "Montrer"]];
+    const modes = [["chercher", "🔎 Chercher"], ["apprendre", "Apprendre"], ["isao", "Jeu d'Isao"], ["quiz", "Quiz"], ["montrer", "Montrer"]];
     let html = `<div class="chips">${Object.entries(L).map(([k, v]) => `<button class="chip ${k === lang ? "actif" : ""}" data-lang="${k}">${v.drapeau} ${v.nom.split(" ")[0]}</button>`).join("")}</div>
       <div class="chips onglets">${modes.map(([k, v]) => `<button class="chip ${k === ui.langMode ? "actif" : ""}" data-mode="${k}">${v}</button>`).join("")}</div>
       <div class="modes-son">
@@ -342,7 +342,7 @@
       rendre();
     });
     const zone = $("#zoneLang");
-    ({ apprendre: modeApprendre, isao: modeIsao, quiz: modeQuiz, montrer: modeMontrer })[ui.langMode](zone, lang);
+    ({ chercher: modeChercher, apprendre: modeApprendre, isao: modeIsao, quiz: modeQuiz, montrer: modeMontrer })[ui.langMode](zone, lang);
   }
 
   const motsDe = (lang, cat) => window.MOTS.filter((m) => m[lang] && (!cat || m.cat === cat));
@@ -412,6 +412,73 @@
       rendre();
     };
     zone.querySelectorAll("[data-i]").forEach((li) => li.onclick = () => { ui.index = +li.dataset.i; rendre(); window.scrollTo(0, 0); });
+  }
+
+  // ---------- Recherche rapide (dictionnaire de poche, hors ligne) ----------
+  const norm = (x) => String(x || "").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/đ/g, "d").replace(/[^a-z0-9一-鿿 ]+/g, " ").replace(/\s+/g, " ").trim();
+  function proche(a, b) { // distance d'édition ≤ 1 (2 pour les mots longs)
+    if (Math.abs(a.length - b.length) > 2) return 99;
+    const d = Array.from({ length: a.length + 1 }, (_, i) => [i]);
+    for (let j = 1; j <= b.length; j++) d[0][j] = j;
+    for (let i = 1; i <= a.length; i++) for (let j = 1; j <= b.length; j++)
+      d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+    return d[a.length][b.length];
+  }
+  function score(q, texte) {
+    const t = norm(texte); if (!t || !q) return 0;
+    if (t === q) return 100;
+    if (t.startsWith(q)) return 80;
+    if ((" " + t).includes(" " + q)) return 65;
+    if (t.includes(q)) return 50;
+    const mots = t.split(" "), qs = q.split(" ");
+    let tot = 0;
+    for (const w of qs) {
+      if (w.length < 3) { if (mots.includes(w)) tot += 1; continue; }
+      const best = Math.min(...mots.map((m) => Math.min(proche(w, m), m.length > w.length ? proche(w, m.slice(0, w.length)) : 99)));
+      if (best <= (w.length > 6 ? 2 : 1)) tot += 1;
+    }
+    return tot === qs.length ? 35 : tot ? 15 * tot / qs.length : 0;
+  }
+  function chercher(q, langs) {
+    const nq = norm(q); if (nq.length < 2) return [];
+    const res = [];
+    for (const m of window.MOTS) {
+      let best = score(nq, m.fr) + (m.note ? 0 : 0);
+      for (const l of langs) if (m[l]) best = Math.max(best, score(nq, m[l].t), score(nq, m[l].ph) * .9, m[l].jp ? score(nq, m[l].jp) * .9 : 0);
+      if (best > 0) res.push([best, m]);
+    }
+    return res.sort((a, b) => b[0] - a[0]).slice(0, 30).map((x) => x[1]);
+  }
+  function modeChercher(zone, lang) {
+    const L = window.LANGUES;
+    const portee = ui.chPortee || "une";
+    zone.innerHTML = `
+      <div class="recherche">
+        <input id="chQ" type="search" inputmode="search" autocomplete="off" placeholder="Un mot en français ou en ${esc(L[lang].nom.split(" ")[0].toLowerCase())}…" value="${esc(ui.chQ || "")}">
+      </div>
+      <div class="modes-son"><button class="bascule ${portee === "une" ? "on" : ""}" data-p="une">${L[lang].drapeau} ${esc(L[lang].nom.split(" ")[0])}</button><button class="bascule ${portee === "toutes" ? "on" : ""}" data-p="toutes">🌏 Toutes</button></div>
+      <div id="chRes"></div>`;
+    const inp = $("#chQ"), out = $("#chRes");
+    const afficher = () => {
+      ui.chQ = inp.value;
+      const langs = portee === "toutes" ? Object.keys(L) : [lang];
+      const r = chercher(inp.value, langs);
+      if (norm(inp.value).length < 2) { out.innerHTML = `<p class="vide">Tape au moins 2 lettres. Ça marche sans réseau, sans accents, et avec une petite faute de frappe.</p>`; return; }
+      if (!r.length) { out.innerHTML = `<p class="vide">Rien trouvé pour « ${esc(inp.value)} ». Essaie un mot plus simple ou un synonyme 🤔</p>`; return; }
+      out.innerHTML = r.map((m) => `<section class="bloc resultat"><div class="res-tete"><span class="em">${m.e}</span><span class="fr">${esc(m.fr)}</span></div>
+        ${langs.filter((l) => m[l]).map((l) => `<div class="res-ligne" data-m="${m.id}" data-l="${l}">${langs.length > 1 ? `<span class="dr">${L[l].drapeau}</span>` : ""}<span class="txt"><b>${esc(m[l].t)}</b><span class="petit">« ${esc(m[l].ph)} »${m[l].jp ? " · " + esc(m[l].jp) : ""}</span></span>
+          ${etat.son ? `<button class="son mini-son" data-ecoute aria-label="Écouter">${ICONES.son}</button>` : ""}<button class="son sec mini-son" data-grand aria-label="Montrer en grand">${ICONES.agrandir}</button></div>`).join("")}
+      </section>`).join("");
+      out.querySelectorAll(".res-ligne").forEach((d) => {
+        const m = window.MOTS.find((x) => x.id === d.dataset.m), l = d.dataset.l;
+        const e = d.querySelector("[data-ecoute]"); if (e) e.onclick = () => parler(l, m);
+        d.querySelector("[data-grand]").onclick = () => montrerEnGrand(l, m);
+      });
+    };
+    inp.oninput = afficher;
+    zone.querySelectorAll("[data-p]").forEach((b) => b.onclick = () => { ui.chPortee = b.dataset.p; rendre(); });
+    afficher();
+    if (!ui.chQ) setTimeout(() => inp.focus(), 50);
   }
 
   function montrerEnGrand(lang, m) {
@@ -729,7 +796,7 @@
   };
 
   // ---------- Hors ligne ----------
-  const VERSION = "0.6.0";
+  const VERSION = "0.7.0";
   const majReseau = () => { $("#horsLigne").hidden = navigator.onLine; };
   window.addEventListener("online", majReseau); window.addEventListener("offline", majReseau); majReseau();
   if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
