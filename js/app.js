@@ -29,7 +29,9 @@
     progres: {}, // { ceb: { motId: nbFoisSu } }
     rappelsSupprimes: [],
     valise: window.VALISE_DEFAUT.map((v) => ({ ...v, ok: false })),
-    valiseSupprimes: []
+    valiseSupprimes: [],
+    son: true, // lecture audio des mots
+    micro: true // exercices au micro (répéter, enregistrer une voix)
   });
   function charger() {
     try {
@@ -83,6 +85,7 @@
 
   let audioEnCours = null;
   async function parler(lang, mot) {
+    if (!etat.son) return;
     if (audioEnCours) { audioEnCours.pause(); audioEnCours = null; }
     const blob = await voixGet(`${lang}:${mot.id}`);
     if (blob) {
@@ -99,6 +102,30 @@
     u.rate = 0.8;
     speechSynthesis.speak(u);
     if (!v) toast("Voix non installée : voir ⚙️ Réglages");
+  }
+
+  // Je répète : on écoute le modèle (si le son est actif), on s'enregistre, puis on se réécoute (rien n'est gardé)
+  let repet = null;
+  async function repeter(lang, mot, bouton) {
+    if (repet) { repet.stop(); return; }
+    try {
+      const flux = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const morceaux = [];
+      repet = new MediaRecorder(flux);
+      repet.ondataavailable = (e) => morceaux.push(e.data);
+      repet.onstop = () => {
+        flux.getTracks().forEach((t) => t.stop()); repet = null;
+        bouton.classList.remove("enreg"); bouton.textContent = "🗣️";
+        if (etat.son) {
+          const a = new Audio(URL.createObjectURL(new Blob(morceaux, { type: morceaux[0]?.type || "audio/webm" })));
+          a.onended = () => setTimeout(() => parler(lang, mot), 300);
+          a.play(); toast("Toi… puis le modèle");
+        } else toast("Bien dit ! (active le son pour te réécouter)");
+      };
+      repet.start(); bouton.classList.add("enreg"); bouton.innerHTML = ICONES.stop;
+      toast("À toi ! Dis le mot, puis touche le carré");
+      setTimeout(() => repet && repet.state === "recording" && repet.stop(), 8000);
+    } catch { toast("Micro non autorisé"); }
   }
 
   // Enregistrement d'une voix (un habitant, ou nous)
@@ -241,7 +268,7 @@
       <section class="etiquette-mot">
         <div class="em-mot">${motDuJour.e}</div>
         <div class="txt"><small>Mot du jour · ${esc(window.LANGUES[lang].nom.split(" ")[0])}</small><b class="${motDuJour[lang].t.length > 13 ? "long" : ""}">${esc(motDuJour[lang].t)}</b><span>${esc(motDuJour.fr)}</span></div>
-        <button class="son" id="sonJour" aria-label="Écouter">${ICONES.son}</button>
+        ${etat.son ? `<button class="son" id="sonJour" aria-label="Écouter">${ICONES.son}</button>` : ""}
       </section>
       <section class="carte-bloc">
         <h2>Notre route</h2>
@@ -252,7 +279,7 @@
         <div class="titre-ligne"><h2>À ne pas oublier</h2><a href="#/recap" class="lien">Tout voir</a></div>
         ${prochains.length ? prochains.map(rappelHTML).join("") : `<p class="vide">Tout est fait 🎉</p>`}
       </section>`;
-    $("#sonJour").onclick = () => parler(lang, motDuJour);
+    if (etat.son) $("#sonJour").onclick = () => parler(lang, motDuJour);
     brancherRappels();
   }
 
@@ -298,10 +325,22 @@
     const modes = [["apprendre", "Apprendre"], ["isao", "Jeu d'Isao"], ["quiz", "Quiz"], ["montrer", "Montrer"]];
     let html = `<div class="chips">${Object.entries(L).map(([k, v]) => `<button class="chip ${k === lang ? "actif" : ""}" data-lang="${k}">${v.drapeau} ${v.nom.split(" ")[0]}</button>`).join("")}</div>
       <div class="chips onglets">${modes.map(([k, v]) => `<button class="chip ${k === ui.langMode ? "actif" : ""}" data-mode="${k}">${v}</button>`).join("")}</div>
+      <div class="modes-son">
+        <button class="bascule ${etat.son ? "on" : ""}" data-opt="son" aria-pressed="${etat.son}">${etat.son ? "🔊 Son" : "🔇 Sans son"}</button>
+        <button class="bascule ${etat.micro ? "on" : ""}" data-opt="micro" aria-pressed="${etat.micro}">${etat.micro ? "🎙️ Je parle" : "🤐 Sans parler"}</button>
+        <button class="bascule discret ${!etat.son && !etat.micro ? "on" : ""}" data-opt="discret">🤫 Discret</button>
+      </div>
       <div id="zoneLang"></div>`;
     vue.innerHTML = html;
     vue.querySelectorAll("[data-lang]").forEach((b) => b.onclick = () => { etat.langue = b.dataset.lang; sauver(); ui.index = 0; ui.quiz = null; rendre(); });
     vue.querySelectorAll("[data-mode]").forEach((b) => b.onclick = () => { ui.langMode = b.dataset.mode; ui.cat = null; ui.quiz = null; rendre(); });
+    vue.querySelectorAll("[data-opt]").forEach((b) => b.onclick = () => {
+      const o = b.dataset.opt;
+      if (o === "discret") { const d = !(!etat.son && !etat.micro); etat.son = !d; etat.micro = !d; } else etat[o] = !etat[o];
+      if (!etat.son) { speechSynthesis?.cancel(); if (audioEnCours) audioEnCours.pause(); }
+      sauver(); toast(!etat.son && !etat.micro ? "Mode discret : texte, images et phonétique" : (etat.son ? "Son activé" : "Son coupé") + " · " + (etat.micro ? "micro activé" : "micro coupé"));
+      rendre();
+    });
     const zone = $("#zoneLang");
     ({ apprendre: modeApprendre, isao: modeIsao, quiz: modeQuiz, montrer: modeMontrer })[ui.langMode](zone, lang);
   }
@@ -344,8 +383,8 @@
         ${t.jp ? `<div class="jp">${esc(t.jp)}</div>` : ""}
         ${t.note ? `<div class="note">💡 ${esc(t.note)}</div>` : ""}
         <div class="actions">
-          <button class="son" id="ecouter" aria-label="Écouter">${ICONES.son}</button>
-          <button class="son sec" id="enreg" aria-label="Enregistrer une voix">${ICONES.micro}</button>
+          ${etat.son ? `<button class="son" id="ecouter" aria-label="Écouter">${ICONES.son}</button>` : ""}
+          ${etat.micro ? `<button class="son sec" id="repeter" aria-label="Je répète et je m'écoute">🗣️</button><button class="son sec" id="enreg" aria-label="Enregistrer la voix d'un habitant">${ICONES.micro}</button>` : ""}
           <button class="son sec" id="plein" aria-label="Montrer en grand">${ICONES.agrandir}</button>
         </div>
         <p class="petit" id="infoVoix"></p>
@@ -359,12 +398,12 @@
         <li data-i="${i}"><span class="em">${x.e}</span><span class="txt"><b>${esc(x[lang].t)}</b><span class="petit">${esc(x.fr)}</span></span>${su(lang, x.id) >= 2 ? '<span class="etoile">⭐</span>' : ""}</li>`).join("")}
       </ul></section>`;
     voixGet(`${lang}:${m.id}`).then((b) => {
-      if (b) $("#infoVoix").innerHTML = `Voix d'un habitant enregistrée · <button class="lien-mini" id="effVoix">effacer</button>`;
+      if (b && (etat.son || etat.micro)) $("#infoVoix").innerHTML = `Voix d'un habitant enregistrée · <button class="lien-mini" id="effVoix">effacer</button>`;
       const eff = $("#effVoix"); if (eff) eff.onclick = async () => { await voixSet(`${lang}:${m.id}`, null); rendre(); };
     });
     $("#retour").onclick = () => { ui.cat = null; rendre(); };
-    $("#ecouter").onclick = () => parler(lang, m);
-    $("#enreg").onclick = (e) => basculerEnregistrement(lang, m, e.currentTarget);
+    if (etat.son) $("#ecouter").onclick = () => parler(lang, m);
+    if (etat.micro) { $("#enreg").onclick = (e) => basculerEnregistrement(lang, m, e.currentTarget); $("#repeter").onclick = (e) => repeter(lang, m, e.currentTarget); }
     $("#plein").onclick = () => montrerEnGrand(lang, m);
     $("#prec").onclick = () => { ui.index--; rendre(); };
     $("#suiv").onclick = () => { ui.index++; rendre(); };
@@ -380,10 +419,11 @@
     d.className = "montrer";
     d.innerHTML = `<button class="fermer" aria-label="Fermer">✕</button><div class="em">${m.e}</div>
       <div class="local">${esc(m[lang].t)}</div>${m[lang].jp ? `<div class="petit">${esc(m[lang].jp)}</div>` : ""}<div class="fr">${esc(m.fr)}</div>
-      <p style="margin-top:2rem"><button class="son">${ICONES.son}</button></p>`;
+      <div class="ph-grand">« ${esc(m[lang].ph)} »</div>
+      ${etat.son ? `<p style="margin-top:2rem"><button class="son">${ICONES.son}</button></p>` : ""}`;
     document.body.appendChild(d);
     d.querySelector(".fermer").onclick = () => d.remove();
-    d.querySelector(".son").onclick = () => parler(lang, m);
+    if (etat.son) d.querySelector(".son").onclick = () => parler(lang, m);
   }
 
   function modeIsao(zone, lang) {
@@ -397,7 +437,7 @@
     zone.querySelectorAll("[data-j]").forEach((b) => b.onclick = () => {
       const m = ms[+b.dataset.j];
       b.classList.remove("saute"); void b.offsetWidth; b.classList.add("saute");
-      $("#bulle").textContent = m[lang].t;
+      $("#bulle").innerHTML = `${esc(m[lang].t)}${etat.son ? "" : `<small>« ${esc(m[lang].ph)} »</small>`}`;
       parler(lang, m);
     });
   }
@@ -408,23 +448,25 @@
     const tri = pool.slice().sort((a, b) => su(lang, a.id) - su(lang, b.id) + (Math.random() - .5) * 2);
     const bon = tri[0];
     const autres = pool.filter((m) => m.id !== bon.id && m.e !== bon.e).sort(() => Math.random() - .5).slice(0, 3);
-    return { bon, choix: [bon, ...autres].sort(() => Math.random() - .5), repondu: false, score: ui.quiz?.score || 0, total: ui.quiz?.total || 0 };
+    return { bon, choix: [bon, ...autres].sort(() => Math.random() - .5), repondu: false, score: ui.quiz?.score || 0, total: ui.quiz?.total || 0, sens: Math.random() < .5 ? "mot" : "image" };
   }
 
   function modeQuiz(zone, lang) {
     if (!ui.quiz || ui.quiz.lang !== lang) ui.quiz = { ...nouvelleQuestion(lang), lang, score: 0, total: 0 };
     const q = ui.quiz;
+    // « mot » : on lit (ou écoute) le mot et on trouve l'image ; « image » : on voit l'image et on trouve le mot
+    const versImage = q.sens === "mot";
     zone.innerHTML = `
       <section class="bloc mot">
-        <p class="petit">Écoute ou lis, puis trouve la bonne image · ${q.score}/${q.total}</p>
-        <div class="local">${esc(q.bon[lang].t)}</div>
-        <div class="ph">« ${esc(q.bon[lang].ph)} »</div>
-        <div class="actions"><button class="son" id="qSon">${ICONES.son}</button></div>
-        <div class="quiz-choix">${q.choix.map((m, i) => `<button data-q="${i}" aria-label="${esc(m.fr)}">${m.e}</button>`).join("")}</div>
+        <p class="petit">${versImage ? (etat.son ? "Écoute ou lis, puis trouve la bonne image" : "Lis, puis trouve la bonne image") : "Quel mot va avec l'image ?"} · ${q.score}/${q.total}</p>
+        ${versImage ? `<div class="local">${esc(q.bon[lang].t)}</div><div class="ph">« ${esc(q.bon[lang].ph)} »</div>
+          ${etat.son ? `<div class="actions"><button class="son" id="qSon">${ICONES.son}</button></div>` : ""}`
+          : `<div class="em">${q.bon.e}</div><div class="fr">${esc(q.bon.fr)}</div>`}
+        <div class="quiz-choix ${versImage ? "" : "mots"}">${q.choix.map((m, i) => `<button data-q="${i}" aria-label="${esc(m.fr)}">${versImage ? m.e : `<b>${esc(m[lang].t)}</b><small>${esc(m[lang].ph)}</small>`}</button>`).join("")}</div>
         <p id="qRes" style="min-height:1.5rem;margin-top:.8rem"></p>
         <button class="btn" id="qSuiv" ${q.repondu ? "" : "hidden"}>Suivant →</button>
       </section>`;
-    $("#qSon").onclick = () => parler(lang, q.bon);
+    if (versImage && etat.son) $("#qSon").onclick = () => parler(lang, q.bon);
     $("#qSuiv").onclick = () => { ui.quiz = { ...nouvelleQuestion(lang), lang }; rendre(); };
     zone.querySelectorAll("[data-q]").forEach((b) => b.onclick = () => {
       if (q.repondu) return;
@@ -433,7 +475,7 @@
       const ok = m.id === q.bon.id;
       if (ok) { q.score++; marquerSu(lang, q.bon.id, 1); }
       zone.querySelectorAll("[data-q]").forEach((x) => { const c = q.choix[+x.dataset.q]; if (c.id === q.bon.id) x.classList.add("bon"); else if (x === b) x.classList.add("faux"); });
-      $("#qRes").innerHTML = ok ? "🎉 Bravo !" : `C'était : <b>${esc(q.bon.fr)}</b>`;
+      $("#qRes").innerHTML = ok ? "🎉 Bravo !" : `C'était : <b>${esc(versImage ? q.bon.fr : q.bon[lang].t)}</b>`;
       $("#qSuiv").hidden = false;
       parler(lang, q.bon);
     });
@@ -687,7 +729,7 @@
   };
 
   // ---------- Hors ligne ----------
-  const VERSION = "0.5.0";
+  const VERSION = "0.6.0";
   const majReseau = () => { $("#horsLigne").hidden = navigator.onLine; };
   window.addEventListener("online", majReseau); window.addEventListener("offline", majReseau); majReseau();
   if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});

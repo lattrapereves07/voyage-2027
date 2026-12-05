@@ -1,7 +1,7 @@
 // Service worker : l'appli entière est gardée sur le téléphone, sans date d'expiration.
 // Elle marche hors ligne même après des jours ou des semaines sans l'ouvrir.
 // Pour publier une mise à jour : changer VERSION.
-const VERSION = "v0.5.0";
+const VERSION = "v0.6.0";
 const CACHE = "voyage2027-" + VERSION;
 const FICHIERS = [
   "./", "index.html", "styles.css", "manifest.webmanifest",
