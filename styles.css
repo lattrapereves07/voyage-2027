@@ -310,3 +310,15 @@ html, body { background: var(--grain), var(--papier); }
 .humeurs button { background: var(--grain), #fff; box-shadow: var(--gomme-doux); border: 0; }
 .humeurs button.a { border: 0; background: var(--grain), var(--mangue); box-shadow: var(--gomme); }
 .vign { box-shadow: var(--gomme-doux); }
+
+/* À emporter */
+.valise-tete { display: flex; align-items: center; gap: .8rem; margin: .2rem 0 1rem; font: 600 1.05rem var(--titre); }
+.valise-tete b { font-size: 1.5rem; color: var(--lagon); }
+.valise-jauge { flex: 1; height: 12px; border-radius: 9px; background: var(--grain), var(--sable2); box-shadow: 0 0 0 2.5px #fff; overflow: hidden; }
+.valise-jauge i { display: block; height: 100%; background: var(--grain), var(--feuille); transition: width .3s; }
+.valise-cat h3 { margin-bottom: .7rem; }
+.rappel.valise { align-items: center; cursor: pointer; }
+.rappel.valise .corps { font-weight: 600; }
+.rappel.valise .lien-mini { text-decoration: none; font-size: 1rem; padding: .2rem .3rem; }
+.valise-ajout select { appearance: auto; }
+.rappel.valise { padding: .55rem .8rem; margin-bottom: .45rem; }

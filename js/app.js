@@ -27,7 +27,9 @@
     taux: { ...window.TAUX_DEFAUT },
     langue: "ceb",
     progres: {}, // { ceb: { motId: nbFoisSu } }
-    rappelsSupprimes: []
+    rappelsSupprimes: [],
+    valise: window.VALISE_DEFAUT.map((v) => ({ ...v, ok: false })),
+    valiseSupprimes: []
   });
   function charger() {
     try {
@@ -37,6 +39,7 @@
       // Ajoute les nouveaux rappels de base apparus dans une mise à jour de l'appli
       const ids = new Set(s.rappels.map((r) => r.id));
       d.rappels.forEach((r) => { if (!ids.has(r.id) && !(s.rappelsSupprimes || []).includes(r.id)) s.rappels.push(r); });
+      if (s.valise) { const vids = new Set(s.valise.map((v) => v.id)); d.valise.forEach((v) => { if (!vids.has(v.id) && !(s.valiseSupprimes || []).includes(v.id)) s.valise.push(v); }); }
       return { ...d, ...s, taux: { ...d.taux, ...s.taux } };
     } catch { return defaut(); }
   }
@@ -449,10 +452,38 @@
   // ---------- Page Récap ----------
   function pageRecap() {
     $("#titre").textContent = "Récap";
-    const onglets = [["rappels", "À faire"], ["etapes", "Étapes"], ["pays", "Infos pays"], ["argent", "Argent"]];
+    const onglets = [["rappels", "À faire"], ["valise", "À emporter"], ["etapes", "Étapes"], ["pays", "Infos pays"], ["argent", "Argent"]];
     vue.innerHTML = `<div class="chips onglets">${onglets.map(([k, v]) => `<button class="chip ${k === ui.recapOnglet ? "actif" : ""}" data-o="${k}">${v}</button>`).join("")}</div><div id="zoneRecap"></div>`;
     vue.querySelectorAll("[data-o]").forEach((b) => b.onclick = () => { ui.recapOnglet = b.dataset.o; rendre(); });
-    ({ rappels: ongletRappels, etapes: ongletEtapes, pays: ongletPays, argent: ongletArgent })[ui.recapOnglet]($("#zoneRecap"));
+    ({ rappels: ongletRappels, valise: ongletValise, etapes: ongletEtapes, pays: ongletPays, argent: ongletArgent })[ui.recapOnglet]($("#zoneRecap"));
+  }
+
+  // ---------- À emporter ----------
+  function ongletValise(z) {
+    const C = window.VALISE_CATS, v = etat.valise;
+    const n = v.filter((x) => x.ok).length;
+    const pct = v.length ? Math.round(100 * n / v.length) : 0;
+    const cats = Object.keys(C).filter((k) => v.some((x) => x.cat === k));
+    z.innerHTML = `
+      <div class="valise-tete"><div><b>${n} / ${v.length}</b> dans le sac</div><div class="valise-jauge"><i style="width:${pct}%"></i></div></div>
+      ${cats.map((k) => `<section class="bloc valise-cat"><h3>${C[k]}</h3>
+        ${v.filter((x) => x.cat === k).map((x) => `<label class="rappel valise ${x.ok ? "fait" : ""}"><input type="checkbox" data-v="${x.id}" ${x.ok ? "checked" : ""}><span class="corps titre">${esc(x.t)}</span><button class="lien-mini" data-vsup="${x.id}" aria-label="Supprimer">✕</button></label>`).join("")}
+      </section>`).join("")}
+      <form class="bloc valise-ajout" id="vAjout"><h3>Ajouter un objet</h3>
+        <label class="champ">Objet<input name="t" maxlength="80" required placeholder="Ex. : doudou de secours"></label>
+        <label class="champ">Catégorie<select name="cat">${Object.entries(C).map(([k, l]) => `<option value="${k}">${l}</option>`).join("")}</select></label>
+        <div class="rangee"><button class="btn">Ajouter</button>${n ? `<button type="button" class="btn sec" id="vRaz">Tout décocher</button>` : ""}</div>
+      </form>`;
+    z.querySelectorAll("[data-v]").forEach((c) => c.onchange = () => { const x = v.find((y) => y.id === c.dataset.v); x.ok = c.checked; sauver(); ongletValise(z); });
+    z.querySelectorAll("[data-vsup]").forEach((b) => b.onclick = (e) => {
+      e.preventDefault(); const id = b.dataset.vsup;
+      etat.valise = v.filter((y) => y.id !== id); if (id.startsWith("v-")) etat.valiseSupprimes.push(id); sauver(); ongletValise(z);
+    });
+    $("#vAjout", z).onsubmit = (e) => {
+      e.preventDefault(); const f = e.target, t = f.t.value.trim(); if (!t) return;
+      v.push({ id: "u" + Date.now().toString(36), cat: f.cat.value, t, ok: false }); sauver(); ongletValise(z); toast("Ajouté 🎒");
+    };
+    const raz = $("#vRaz", z); if (raz) raz.onclick = () => { v.forEach((x) => x.ok = false); sauver(); ongletValise(z); };
   }
 
   const CATS_RAPPEL = { papiers: "📄 Papiers", sante: "🩺 Santé", logement: "🛏️ Logement", materiel: "🎒 Matériel", appli: "📱 Appli", transport: "🚌 Transport", autre: "✨ Autre" };
@@ -656,7 +687,7 @@
   };
 
   // ---------- Hors ligne ----------
-  const VERSION = "0.4.0";
+  const VERSION = "0.5.0";
   const majReseau = () => { $("#horsLigne").hidden = navigator.onLine; };
   window.addEventListener("online", majReseau); window.addEventListener("offline", majReseau); majReseau();
   if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});

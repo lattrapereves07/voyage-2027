@@ -75,3 +75,14 @@ window.RAPPELS_DEFAUT = [
   { id: "r10", titre: "Remplir l'eTravel Philippines (72 h avant l'arrivée)", date: "2026-12-29", cat: "papiers", note: "Gratuit, site officiel uniquement : etravel.gov.ph. À faire depuis Hong Kong." },
   { id: "r11", titre: "Entrée au Vietnam : exemption 45 j ou e-visa ?", date: "2027-01-10", cat: "papiers", note: "Revérifier les règles en vigueur." }
 ];
+
+// Liste « À emporter » de départ (modifiable dans l'appli ; les coches restent sur le téléphone)
+window.VALISE_DEFAUT = [
+  ["elec", "🔌 Électricité", ["Adaptateur universel (prises A/B aux Philippines, G à Hong Kong)", "Petite multiprise USB", "Câbles de rechange", "Batterie externe 10 000 à 20 000 mAh (en cabine)"]],
+  ["eau", "🌊 Eau et plage", ["Pochettes étanches pour téléphone", "Dry bag", "Masques de snorkeling (dont un enfant)", "Tee-shirt anti-UV pour Isao", "Gourde filtrante", "Chaussures d'eau"]],
+  ["nuit", "🌙 Nuit", ["Moustiquaire légère", "Ventilateur USB à pince", "Lampe frontale", "Bouchons d'oreilles", "Masque de nuit", "Drap de soie"]],
+  ["isao", "🧸 Isao", ["Porte-bébé dorsal", "Veilleuse", "Mini-jeux et gommettes", "Gobelet pliable", "Couverts"]],
+  ["malin", "🧰 Malin", ["Cadenas TSA", "Mousquetons", "Sacs zip", "Corde à linge et pinces", "Couteau pliant (en soute)"]],
+  ["pharma", "🩹 Pharmacie", ["Sels de réhydratation", "Antimoustique", "Désinfectant", "Pansements", "Thermomètre"]]
+].flatMap(([cat, nomCat, items]) => items.map((t, i) => ({ id: `v-${cat}-${i}`, cat, t })));
+window.VALISE_CATS = { elec: "🔌 Électricité", eau: "🌊 Eau et plage", nuit: "🌙 Nuit", isao: "🧸 Isao", malin: "🧰 Malin", pharma: "🩹 Pharmacie", autre: "✨ Autre" };
