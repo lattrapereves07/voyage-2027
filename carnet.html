@@ -31,6 +31,10 @@
     .stats span { background: var(--grain), #fff; border-radius: 10px; padding: .3rem .8rem; font-family: var(--main); font-size: 1.1rem;
       box-shadow: 0 0 0 2.5px #fff, 1px 4px 8px -3px rgba(58,42,16,.3); }
     .stats span:nth-child(odd) { transform: rotate(-2deg); background: var(--grain), #fff3c4; } .stats span:nth-child(even) { transform: rotate(1.5deg); background: var(--grain), #d6f2ec; }
+    .chez-eux { display: flex; justify-content: center; gap: .6rem; flex-wrap: wrap; margin: 1.1rem auto 0; max-width: 560px; padding: 0 .8rem; }
+    .chez-eux div { background: var(--grain), #fff; border-radius: 12px; padding: .45rem .9rem; text-align: center; box-shadow: 0 0 0 3px #fff, 1px 5px 10px -4px rgba(58,42,16,.35); }
+    .chez-eux div:nth-child(1) { transform: rotate(1.5deg); background: var(--grain), #ffe0e8; } .chez-eux div:nth-child(2) { transform: rotate(-1.5deg); background: var(--grain), #e3f0ff; }
+    .chez-eux b { display: block; font: 700 1.35rem/1.1 Fredoka, sans-serif; } .chez-eux small { font-family: var(--main); font-size: 1rem; color: #6b5a44; }
     footer { background: var(--grain), #f3e6cc; text-align: center; font-family: var(--main); font-size: 1.15rem; color: #7b5a36; padding: 2rem 1rem 2.2rem;
       -webkit-mask: linear-gradient(#000 0 0) bottom / 100% calc(100% - 13px) no-repeat, var(--dechire-haut) top left / 200px 14px repeat-x;
       mask: linear-gradient(#000 0 0) bottom / 100% calc(100% - 13px) no-repeat, var(--dechire-haut) top left / 200px 14px repeat-x; }
@@ -40,6 +44,7 @@
   <header class="couverture">
     <div class="scene" id="scene" aria-hidden="true"></div>
     <div class="titre"><h1>Les petits explorateurs</h1><p>Louis, Mathilde & Isao partent découvrir le monde</p></div>
+    <div class="chez-eux" id="chezEux"></div>
     <div class="stats" id="stats"></div>
   </header>
   <main id="pages"><div class="charge">On ouvre le carnet…</div></main>
@@ -52,6 +57,31 @@
       { e: "d:soleil", x: 256, y: 36, s: 1.1, r: 0 }, { e: "d:nuage", x: 150, y: 34, s: .8, r: 0 }, { e: "d:palmier", x: 44, y: 78, s: 1.8, r: -4 },
       { e: "d:bateau", x: 178, y: 92, s: 1, r: -4 }, { e: "d:papa", x: 104, y: 118, s: 1.3, r: -6 }, { e: "d:maman", x: 152, y: 122, s: 1.3, r: 4 },
       { e: "d:isao", x: 197, y: 134, s: 1.05, r: -3 }, { e: "d:tortue", x: 256, y: 146, s: 1, r: 8 }, { e: "d:sac", x: 52, y: 150, s: .8, r: 10 } ] });
+    // Chez eux : jour du voyage, pays, heure locale (pas de ville, pas de position)
+    const DEPART = "2026-12-27";
+    const PAYS = { HK: ["🇭🇰", "à Hong Kong", "Asia/Hong_Kong"], PH: ["🇵🇭", "aux Philippines", "Asia/Manila"], VN: ["🇻🇳", "au Vietnam", "Asia/Ho_Chi_Minh"],
+      TH: ["🇹🇭", "en Thaïlande", "Asia/Bangkok"], ID: ["🇮🇩", "en Indonésie", "Asia/Makassar"], CN: ["🇨🇳", "en Chine", "Asia/Shanghai"],
+      MY: ["🇲🇾", "en Malaisie", "Asia/Kuala_Lumpur"], KH: ["🇰🇭", "au Cambodge", "Asia/Phnom_Penh"], LA: ["🇱🇦", "au Laos", "Asia/Vientiane"], SG: ["🇸🇬", "à Singapour", "Asia/Singapore"] };
+    let pays = null;
+    const dateDans = (tz) => new Date().toLocaleDateString("en-CA", { timeZone: tz });
+    const decalage = (tz) => { const m = (z) => { const d = new Date(new Date().toLocaleString("en-US", { timeZone: z })); return d.getTime(); };
+      return Math.round((m(tz) - m("Europe/Paris")) / 3600000); };
+    function chezEux() {
+      const el = document.getElementById("chezEux"), P = PAYS[pays];
+      const tz = P ? P[2] : "Europe/Paris";
+      const jour = Math.round((new Date(dateDans(tz)) - new Date(DEPART)) / 86400000) + 1;
+      if (jour < 1) { el.innerHTML = `<div><b>✈️ Départ dans ${1 - jour} jour${jour < 0 ? "s" : ""}</b><small>le 27 décembre</small></div>`; return; }
+      let h = `<div><b>📖 Jour ${jour}</b><small>du voyage</small></div>`;
+      if (P) {
+        const heure = new Date().toLocaleTimeString("fr-FR", { timeZone: tz, hour: "2-digit", minute: "2-digit" });
+        const d = decalage(tz);
+        h += `<div><b>🕐 ${heure} chez eux</b><small>${P[0]} ${P[1]}${d ? ` · ${d > 0 ? "+" : ""}${d} h par rapport à la France` : ""}</small></div>`;
+      }
+      el.innerHTML = h;
+    }
+    chezEux(); setInterval(chezEux, 30000);
+    CARNET.rest("situation?select=pays&id=eq.1").then((r) => { pays = r && r[0] && r[0].pays; chezEux(); }).catch(() => {});
+
     (async () => {
       const main = document.getElementById("pages");
       async function charger() {

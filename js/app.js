@@ -184,6 +184,7 @@
     document.querySelectorAll(".tabbar a").forEach((a) => a.classList.toggle("actif", a.dataset.tab === page));
     const pages = { accueil: pageAccueil, langues: pageLangues, recap: pageRecap, carnet: pageCarnet };
     (pages[page] || pageAccueil)();
+    synchroPays();
   }
   window.addEventListener("hashchange", () => { window.scrollTo(0, 0); rendre(); });
 
@@ -224,6 +225,17 @@
     const hk = window.LIEUX["Hong Kong"];
     return { nom: "Hong Kong", lat: hk[0], lon: hk[1], cc: "HK", auto: true, avant: true };
   }
+  // Page des proches : on partage seulement le pays (jamais la ville ni la position)
+  let _envoiPays = false;
+  function synchroPays() {
+    const c = localStorage.getItem("carnet-code"); if (!c || _envoiPays || !navigator.onLine) return;
+    const v = ici(), pays = v.avant || v.cc === "FR" ? "" : v.cc;
+    if (localStorage.getItem("pays-publie") === pays) return;
+    _envoiPays = true;
+    window.CARNET.famille(c, "pays", { pays: pays || null })
+      .then(() => localStorage.setItem("pays-publie", pays)).catch(() => {}).finally(() => { _envoiPays = false; });
+  }
+  window.addEventListener("online", () => synchroPays());
   function deviseActuelle() {
     if (etat.devise) return etat.devise;
     const p = etat.ici ? etat.ici.cc : (stats().etapeActuelle ? coord(stats().etapeActuelle)[2] : null);
@@ -976,7 +988,7 @@
   };
 
   // ---------- Hors ligne ----------
-  const VERSION = "0.12.0";
+  const VERSION = "0.13.0";
   const majReseau = () => { $("#horsLigne").hidden = navigator.onLine; };
   window.addEventListener("online", majReseau); window.addEventListener("offline", majReseau); majReseau();
   if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
