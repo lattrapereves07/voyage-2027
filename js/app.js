@@ -122,7 +122,7 @@
           a.play(); toast("Toi… puis le modèle");
         } else toast("Bien dit ! (active le son pour te réécouter)");
       };
-      repet.start(); bouton.classList.add("enreg"); bouton.innerHTML = ICONES.stop;
+      repet.start(); bouton.dataset.lbl = bouton.dataset.lbl || bouton.innerHTML; bouton.classList.add("enreg"); bouton.innerHTML = ICONES.stop + " Stop";
       toast("À toi ! Dis le mot, puis touche le carré");
       setTimeout(() => repet && repet.state === "recording" && repet.stop(), 8000);
     } catch { toast("Micro non autorisé"); }
@@ -140,14 +140,14 @@
       enreg.onstop = async () => {
         flux.getTracks().forEach((t) => t.stop());
         enreg = null;
-        bouton.classList.remove("enreg"); bouton.innerHTML = ICONES.micro;
+        bouton.classList.remove("enreg"); bouton.innerHTML = bouton.dataset.lbl || ICONES.micro;
         const blob = new Blob(morceaux, { type: morceaux[0]?.type || "audio/webm" });
         await voixSet(`${lang}:${mot.id}`, blob);
         toast("Voix enregistrée ✔︎ Elle remplace la voix de synthèse");
         rendre();
       };
       enreg.start();
-      bouton.classList.add("enreg"); bouton.innerHTML = ICONES.stop;
+      bouton.dataset.lbl = bouton.dataset.lbl || bouton.innerHTML; bouton.classList.add("enreg"); bouton.innerHTML = ICONES.stop + " Stop";
       toast("J'enregistre… touche le carré pour arrêter");
     } catch {
       toast("Micro non autorisé");
@@ -167,7 +167,7 @@
 
   // ---------- Navigation ----------
   const vue = $("#vue");
-  let ui = { langMode: "apprendre", cat: null, index: 0, recapOnglet: "rappels", quiz: null, isaoCat: "nature" };
+  let ui = { langMode: null, cat: null, index: 0, recapOnglet: "rappels", quiz: null, isaoCat: "nature" };
 
   function route() {
     const [, page = "accueil"] = location.hash.split("/");
@@ -211,9 +211,17 @@
   }
 
   const DEVISES = { PHP: ["🇵🇭", "pesos"], HKD: ["🇭🇰", "dollars HK"], VND: ["🇻🇳", "dongs"], THB: ["🇹🇭", "bahts"], IDR: ["🇮🇩", "roupies"] };
+  // « On est à… » : choisi à la main (etat.ici), sinon déduit des étapes datées
+  function ici() {
+    if (etat.ici) return etat.ici;
+    const s = stats(), e = s.etapeActuelle, c = e ? coord(e) : null;
+    if (s.jour >= 1 && c && c[2] !== "FR") return { nom: e.lieu, lat: c[0], lon: c[1], cc: c[2], auto: true };
+    const hk = window.LIEUX["Hong Kong"];
+    return { nom: "Hong Kong", lat: hk[0], lon: hk[1], cc: "HK", auto: true, avant: true };
+  }
   function deviseActuelle() {
     if (etat.devise) return etat.devise;
-    const e = stats().etapeActuelle, p = e ? coord(e)[2] : null;
+    const p = etat.ici ? etat.ici.cc : (stats().etapeActuelle ? coord(stats().etapeActuelle)[2] : null);
     return { HK: "HKD", PH: "PHP", VN: "VND", TH: "THB", ID: "IDR" }[p] || "PHP";
   }
   const numFr = (v) => parseFloat(String(v).replace(/[\s\u202f\u00a0]/g, "").replace(",", ".")) || 0;
@@ -237,7 +245,7 @@
 
   function paysActuel() {
     const e = stats().etapeActuelle;
-    const p = e ? coord(e)[2] : null;
+    const p = etat.ici ? etat.ici.cc : e ? coord(e)[2] : null;
     return { HK: "yue", PH: "ceb", VN: "vi" }[p] || etat.langue;
   }
 
@@ -281,12 +289,7 @@
     const d = new Date(), h = (z) => new Date(d.toLocaleString("en-US", { timeZone: z }));
     return Math.round((h(tz) - h("Europe/Paris")) / 3600000);
   }
-  function lieuMeteo() {
-    const s = stats(), e = s.etapeActuelle, c = e ? coord(e) : null;
-    if (s.jour >= 1 && c && c[2] !== "FR") return { nom: e.lieu, lat: c[0], lon: c[1], cc: c[2] };
-    const hk = window.LIEUX["Hong Kong"];
-    return { nom: "Hong Kong", lat: hk[0], lon: hk[1], cc: "HK", avant: true };
-  }
+  const lieuMeteo = () => ici();
   const METEO_CODES = [[0, "☀️", "Grand soleil"], [1, "🌤️", "Plutôt beau"], [2, "⛅", "Quelques nuages"], [3, "☁️", "Couvert"], [48, "🌫️", "Brouillard"],
     [57, "🌦️", "Bruine"], [67, "🌧️", "Pluie"], [77, "❄️", "Neige"], [82, "🌦️", "Averses"], [86, "🌨️", "Averses de neige"], [99, "⛈️", "Orage"]];
   const meteoCode = (c) => METEO_CODES.find(([max]) => c <= max) || [0, "🌡️", ""];
@@ -344,22 +347,22 @@
       sur = "Départ le 27 décembre"; gros = j <= 1 ? "Demain !" : `J-${j}`; sous = "Paris · Hong Kong · Cebu";
     } else {
       const ici = s.etapeActuelle;
-      sur = "Jour"; gros = String(s.jour); sous = ici ? esc(ici.lieu) : "En route";
+      sur = "Jour"; gros = String(s.jour); sous = etat.ici ? esc(etat.ici.nom) : ici ? esc(ici.lieu) : "En route";
     }
     const { ordre, caches } = ordreAccueil();
     const l = lieuMeteo(), P = window.PAYS[l.cc] || {}, tz = FUSEAUX[l.cc] || "Asia/Manila";
 
     const B = {
       ici: () => {
-        const dec = decalage(tz), d = DEVISES[P.monnaie] ? P.monnaie : deviseActuelle();
-        return `<section class="carte-acc acc-ici"><div class="ici-pays"><span class="ici-drap">${P.drapeau || "🌏"}</span><div><small>${l.avant ? "Première étape" : "Nous sommes"}</small><b>${esc(P.nom || l.nom)}</b></div></div>
+        const dec = decalage(tz), d = !etat.devise && DEVISES[P.monnaie] ? P.monnaie : deviseActuelle();
+        return `<section class="carte-acc acc-ici"><div class="ici-pays"><span class="ici-drap">${P.drapeau || "🌏"}</span><div><small>${l.avant ? "Première étape" : "On est à"}</small><b>${esc(l.nom === P.nom ? P.nom : l.nom)}</b>${l.nom !== P.nom ? `<span class="ici-sous">${esc(P.nom || "")}</span>` : ""}</div><button class="ici-chg" id="iciChg">📍 On est ailleurs</button></div>
           <div class="ici-grille">
             <div><small>Là-bas</small><b id="hLoc">${heureDans(tz)}</b></div>
             <div><small>France</small><b id="hFr">${heureDans("Europe/Paris")}</b><span>${dec > 0 ? "+" : ""}${dec} h là-bas</span></div>
             <div><small>Monnaie</small><b>${DEVISES[d] ? DEVISES[d][0] : ""} ${d}</b><span>1 € ≈ ${fmtDev(etat.taux[d], d)}</span></div>
           </div></section>`;
       },
-      meteo: () => `<section class="carte-acc acc-meteo"><h2>Météo</h2><div id="zMeteo">${blocMeteoHTML(JSON.parse(localStorage.getItem(CLE_METEO) || "null"), l)}</div></section>`,
+      meteo: () => `<section class="carte-acc acc-meteo"><div class="titre-ligne"><h2>Météo</h2><button class="lien-mini" id="mtMaj" aria-label="Actualiser la météo">↻ actualiser</button></div><div id="zMeteo">${blocMeteoHTML(JSON.parse(localStorage.getItem(CLE_METEO) || "null"), l)}</div></section>`,
       rappels: () => {
         const r = etat.rappels.filter((x) => !x.fait && x.date).sort((a, b) => a.date.localeCompare(b.date)).slice(0, 3);
         return `<section class="carte-acc acc-rappels"><div class="titre-ligne"><h2>📌 À venir</h2><a href="#/recap" class="lien">Tout voir</a></div>
@@ -404,6 +407,12 @@
     }
     if ($("#hLoc")) { clearInterval(ui.horloge); ui.horloge = setInterval(() => { const a = $("#hLoc"); if (!a) return clearInterval(ui.horloge); a.textContent = heureDans(tz); $("#hFr").textContent = heureDans("Europe/Paris"); }, 20000); }
     $("#persoAcc").onclick = personnaliserAccueil;
+    const ic = $("#iciChg"); if (ic) ic.onclick = choisirIci;
+    const mm = $("#mtMaj"); if (mm) mm.onclick = () => {
+      if (!navigator.onLine) return toast("Pas de réseau : on garde la dernière météo");
+      mm.textContent = "…"; chargerMeteo(l).then((d) => { const z = $("#zMeteo"); if (z) z.innerHTML = blocMeteoHTML(d, l); toast("Météo à jour ⛅"); })
+        .catch(() => toast("Météo indisponible pour l'instant")).finally(() => { mm.textContent = "↻ actualiser"; });
+    };
 
     // Rafraîchissements en ligne (on garde le cache si ça échoue)
     if (navigator.onLine && $("#zMeteo")) {
@@ -414,6 +423,37 @@
       ui.carnetMaj = Date.now();
       window.CARNET.chargerPosts().then((p) => { const avant = localStorage.getItem("carnet-cache"), apres = JSON.stringify(p); if (avant !== apres) { localStorage.setItem("carnet-cache", apres); if (["", "accueil"].includes(route())) rendre(); } }).catch(() => {});
     }
+  }
+
+  // Choisir où l'on est : pays puis ville (ou GPS, ou automatique selon les étapes)
+  function choisirIci() {
+    const L = window.LIEUX, P = window.PAYS;
+    let pays = (etat.ici || ici()).cc;
+    feuille(`<h2>On est où ?</h2><p class="petit">Ça règle l'accueil : heure, monnaie, météo, et la langue proposée.</p>
+      <div class="chips" id="iciPays">${Object.entries(P).map(([k, v]) => `<button class="chip" data-p="${k}">${v.drapeau} ${esc(v.nom.split(" (")[0])}</button>`).join("")}</div>
+      <div id="iciVilles"></div>
+      <div class="rangee"><button class="btn" id="iciGps">📍 Me localiser</button><button class="btn sec" id="iciAuto">Selon nos étapes</button></div>`, (o) => {
+      const villes = () => {
+        o.querySelectorAll("[data-p]").forEach((b) => b.classList.toggle("actif", b.dataset.p === pays));
+        const vs = Object.entries(L).filter(([, c]) => c[2] === pays);
+        $("#iciVilles", o).innerHTML = `<p class="petit" style="margin:.6rem 0 .3rem">Où exactement ?</p><div class="chips">${vs.map(([n]) => `<button class="chip ${etat.ici && etat.ici.nom === n ? "actif" : ""}" data-v="${esc(n)}">${esc(n)}</button>`).join("")}</div>`;
+        o.querySelectorAll("[data-v]").forEach((b) => b.onclick = () => { const c = L[b.dataset.v]; fixer({ nom: b.dataset.v, lat: c[0], lon: c[1], cc: c[2] }); });
+      };
+      o.querySelectorAll("[data-p]").forEach((b) => b.onclick = () => { pays = b.dataset.p; villes(); });
+      villes();
+      const fixer = (v) => { etat.ici = v; etat.devise = null; sauver(); localStorage.removeItem(CLE_METEO); fermerFeuille(); rendre(); toast(`On est à ${v.nom} ${(P[v.cc] || {}).drapeau || ""}`); };
+      $("#iciAuto", o).onclick = () => { etat.ici = null; etat.devise = null; sauver(); localStorage.removeItem(CLE_METEO); fermerFeuille(); rendre(); };
+      $("#iciGps", o).onclick = () => {
+        if (!navigator.geolocation) return toast("Pas de GPS sur cet appareil");
+        $("#iciGps", o).textContent = "📍 Recherche…";
+        navigator.geolocation.getCurrentPosition((pos) => {
+          const { latitude: la, longitude: lo } = pos.coords;
+          const [nom, c] = Object.entries(L).filter(([, c]) => P[c[2]]).sort((a, b) => distKm([la, lo], a[1]) - distKm([la, lo], b[1]))[0];
+          const d = distKm([la, lo], c);
+          fixer({ nom: d < 25 ? nom : `Près de ${nom}`, lat: la, lon: lo, cc: c[2] });
+        }, () => { $("#iciGps", o).textContent = "📍 Me localiser"; toast("Position introuvable : choisis à la main"); }, { timeout: 15000, maximumAge: 600000 });
+      };
+    });
   }
 
   function personnaliserAccueil() {
@@ -437,30 +477,45 @@
 
   // ---------- Page Langues ----------
   function pageLangues() {
-    const L = window.LANGUES;
+    const L = window.LANGUES, lang = etat.langue, Lg = L[lang];
     $("#titre").textContent = "Langues";
-    const lang = etat.langue;
-    const modes = [["chercher", "🔎 Chercher"], ["apprendre", "Apprendre"], ["isao", "Jeu d'Isao"], ["quiz", "Quiz"], ["montrer", "Montrer"]];
-    let html = `<div class="chips">${Object.entries(L).map(([k, v]) => `<button class="chip ${k === lang ? "actif" : ""}" data-lang="${k}">${v.drapeau} ${v.nom.split(" ")[0]}</button>`).join("")}</div>
-      <div class="chips onglets">${modes.map(([k, v]) => `<button class="chip ${k === ui.langMode ? "actif" : ""}" data-mode="${k}">${v}</button>`).join("")}</div>
-      <div class="modes-son">
-        <button class="bascule ${etat.son ? "on" : ""}" data-opt="son" aria-pressed="${etat.son}">${etat.son ? "🔊 Son" : "🔇 Sans son"}</button>
-        <button class="bascule ${etat.micro ? "on" : ""}" data-opt="micro" aria-pressed="${etat.micro}">${etat.micro ? "🎙️ Je parle" : "🤐 Sans parler"}</button>
-        <button class="bascule discret ${!etat.son && !etat.micro ? "on" : ""}" data-opt="discret">🤫 Discret</button>
-      </div>
-      <div id="zoneLang"></div>`;
-    vue.innerHTML = html;
-    vue.querySelectorAll("[data-lang]").forEach((b) => b.onclick = () => { etat.langue = b.dataset.lang; sauver(); ui.index = 0; ui.quiz = null; rendre(); });
-    vue.querySelectorAll("[data-mode]").forEach((b) => b.onclick = () => { ui.langMode = b.dataset.mode; ui.cat = null; ui.quiz = null; rendre(); });
-    vue.querySelectorAll("[data-opt]").forEach((b) => b.onclick = () => {
-      const o = b.dataset.opt;
-      if (o === "discret") { const d = !(!etat.son && !etat.micro); etat.son = !d; etat.micro = !d; } else etat[o] = !etat[o];
-      if (!etat.son) { speechSynthesis?.cancel(); if (audioEnCours) audioEnCours.pause(); }
-      sauver(); toast(!etat.son && !etat.micro ? "Mode discret : texte, images et phonétique" : (etat.son ? "Son activé" : "Son coupé") + " · " + (etat.micro ? "micro activé" : "micro coupé"));
-      rendre();
-    });
+    const ACTIONS = [
+      ["apprendre", "📚", "Apprendre", "Les mots par thème, une carte à la fois", "#ffe3a8"],
+      ["quiz", "❓", "Me tester", "Un petit quiz de 10 questions", "#d6f2ec"],
+      ["isao", "🧒", "Jeu d'Isao", "Des images à toucher pour les petits", "#ffe0e8"],
+      ["montrer", "🙋", "Montrer à quelqu'un", "La phrase en très grand, à montrer", "#e3ecff"]
+    ];
+    const transports = !etat.son && !etat.micro;
+    if (!ui.langMode) {
+      vue.innerHTML = `
+        <section class="langue-carte"><span class="dr">${Lg.drapeau}</span><div><small>J'apprends le</small><b>${esc(Lg.nom.split(" (")[0])}</b></div><button class="chg" id="lgChg">Changer</button></section>
+        <button class="cherche-l" id="lgCh">🔎 Chercher un mot ou une phrase…</button>
+        <div class="actions-l">${ACTIONS.map(([k, ic, t, d, c]) => `<button class="act" data-mode="${k}" style="--c:${c}"><span class="ic">${ic}</span><span class="tx"><b>${t}</b><span>${d}</span></span><span class="fl">›</span></button>`).join("")}</div>
+        <section class="mode-l"><small>Où es-tu ?</small>
+          <div class="seg"><button data-tr="0" class="${transports ? "" : "on"}">🔊 Normal</button><button data-tr="1" class="${transports ? "on" : ""}">🤫 Transports</button></div>
+          <p>${transports ? "Transports : ni son ni micro, tout est écrit (avec la prononciation)." : "Normal : on entend les mots et on peut répéter au micro."}</p></section>`;
+      $("#lgChg").onclick = choisirLangue;
+      $("#lgCh").onclick = () => { ui.langMode = "chercher"; ui.chQ = ""; rendre(); };
+      vue.querySelectorAll("[data-mode]").forEach((b) => b.onclick = () => { ui.langMode = b.dataset.mode; ui.cat = null; ui.quiz = null; ui.index = 0; rendre(); window.scrollTo(0, 0); });
+      vue.querySelectorAll("[data-tr]").forEach((b) => b.onclick = () => {
+        const tr = b.dataset.tr === "1"; etat.son = !tr; etat.micro = !tr;
+        if (tr) { speechSynthesis?.cancel(); if (audioEnCours) audioEnCours.pause(); }
+        sauver(); rendre();
+      });
+      return;
+    }
+    const titres = { chercher: "🔎 Chercher", apprendre: "📚 Apprendre", quiz: "❓ Me tester", isao: "🧒 Jeu d'Isao", montrer: "🙋 Montrer" };
+    vue.innerHTML = `<div class="sous-tete"><button class="retour-l" id="lgRet">‹ Langues</button><span>${titres[ui.langMode]} · ${Lg.drapeau} ${esc(Lg.nom.split(" ")[0])}${transports ? " · 🤫" : ""}</span></div><div id="zoneLang"></div>`;
+    $("#lgRet").onclick = () => { ui.langMode = null; ui.cat = null; ui.quiz = null; rendre(); window.scrollTo(0, 0); };
     const zone = $("#zoneLang");
     ({ chercher: modeChercher, apprendre: modeApprendre, isao: modeIsao, quiz: modeQuiz, montrer: modeMontrer })[ui.langMode](zone, lang);
+  }
+  function choisirLangue() {
+    const L = window.LANGUES, conseil = paysActuel();
+    const OU = { ceb: "Cebu, Bohol, Siquijor, Moalboal…", tl: "Manille, et partout aux Philippines en secours", yue: "Hong Kong", vi: "Vietnam" };
+    feuille(`<h2>Quelle langue ?</h2>${Object.entries(L).map(([k, v]) => `<button class="li-l ${k === etat.langue ? "on" : ""}" data-l="${k}"><span class="dr">${v.drapeau}</span><span><b>${esc(v.nom.split(" (")[0])}</b><small>${esc(OU[k] || v.ou)}${k === conseil ? " · conseillée ici" : ""}</small></span></button>`).join("")}`, (o) => {
+      o.querySelectorAll("[data-l]").forEach((b) => b.onclick = () => { etat.langue = b.dataset.l; sauver(); ui.index = 0; ui.quiz = null; fermerFeuille(); rendre(); });
+    });
   }
 
   const motsDe = (lang, cat) => window.MOTS.filter((m) => m[lang] && (!cat || m.cat === cat));
@@ -500,23 +555,20 @@
         <div class="ph">« ${esc(t.ph)} »</div>
         ${t.jp ? `<div class="jp">${esc(t.jp)}</div>` : ""}
         ${t.note ? `<div class="note">💡 ${esc(t.note)}</div>` : ""}
-        <div class="actions">
-          ${etat.son ? `<button class="son" id="ecouter" aria-label="Écouter">${ICONES.son}</button>` : ""}
-          ${etat.micro ? `<button class="son sec" id="repeter" aria-label="Je répète et je m'écoute">🗣️</button><button class="son sec" id="enreg" aria-label="Enregistrer la voix d'un habitant">${ICONES.micro}</button>` : ""}
-          <button class="son sec" id="plein" aria-label="Montrer en grand">${ICONES.agrandir}</button>
+        ${etat.son ? `<button class="gros-son" id="ecouter">${ICONES.son} Écouter</button>` : `<p class="petit">🤫 Mode Transports : lis la prononciation ci-dessus.</p>`}
+        <div class="deux-b">
+          <button class="b-pas" id="pasEncore">😕 Pas encore</button>
+          <button class="b-sais ${su(lang, m.id) >= 2 ? "fait" : ""}" id="jeSais">${su(lang, m.id) >= 2 ? "⭐ Je le sais" : "😀 Je sais"}</button>
         </div>
-        <p class="petit" id="infoVoix"></p>
-        <div class="nav-mots">
-          <button class="btn sec" id="prec">←</button>
-          <button class="btn ${su(lang, m.id) >= 2 ? "" : "corail"}" id="jeSais">${su(lang, m.id) >= 2 ? "⭐ Je le sais" : "Je le sais !"}</button>
-          <button class="btn sec" id="suiv">→</button>
-        </div>
+        ${etat.micro ? `<button class="b-micro" id="repeter">🎙️ Je répète au micro</button>` : ""}
+        <div class="nav-mots"><button class="btn sec mini" id="prec">← Avant</button><button class="btn sec mini" id="plein">${ICONES.agrandir} En grand</button><button class="btn sec mini" id="suiv">Après →</button></div>
+        ${etat.micro ? `<p class="petit"><button class="lien-mini" id="enreg">Faire enregistrer un habitant</button> <span id="infoVoix"></span></p>` : `<p class="petit" id="infoVoix"></p>`}
       </section>
       <section class="bloc"><ul class="liste-mots">${ms.map((x, i) => `
         <li data-i="${i}"><span class="em">${x.e}</span><span class="txt"><b>${esc(x[lang].t)}</b><span class="petit">${esc(x.fr)}</span></span>${su(lang, x.id) >= 2 ? '<span class="etoile">⭐</span>' : ""}</li>`).join("")}
       </ul></section>`;
     voixGet(`${lang}:${m.id}`).then((b) => {
-      if (b && (etat.son || etat.micro)) $("#infoVoix").innerHTML = `Voix d'un habitant enregistrée · <button class="lien-mini" id="effVoix">effacer</button>`;
+      if (b && etat.micro) $("#infoVoix").innerHTML = `· voix d'un habitant gardée <button class="lien-mini" id="effVoix">effacer</button>`;
       const eff = $("#effVoix"); if (eff) eff.onclick = async () => { await voixSet(`${lang}:${m.id}`, null); rendre(); };
     });
     $("#retour").onclick = () => { ui.cat = null; rendre(); };
@@ -529,6 +581,7 @@
       if (su(lang, m.id) >= 2) marquerSu(lang, m.id, -su(lang, m.id)); else { marquerSu(lang, m.id, 2); ui.index++; }
       rendre();
     };
+    $("#pasEncore").onclick = () => { if (su(lang, m.id)) marquerSu(lang, m.id, -su(lang, m.id)); ui.index++; rendre(); };
     zone.querySelectorAll("[data-i]").forEach((li) => li.onclick = () => { ui.index = +li.dataset.i; rendre(); window.scrollTo(0, 0); });
   }
 
@@ -918,7 +971,7 @@
   };
 
   // ---------- Hors ligne ----------
-  const VERSION = "0.10.0";
+  const VERSION = "0.11.0";
   const majReseau = () => { $("#horsLigne").hidden = navigator.onLine; };
   window.addEventListener("online", majReseau); window.addEventListener("offline", majReseau); majReseau();
   if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});

@@ -382,3 +382,46 @@ html, body { background: var(--grain), var(--papier); }
 .cm-lignes input:focus { outline: none; }
 .cm-lignes span { font: 600 .95rem var(--titre); color: var(--doux); }
 .conv-mini .petit { margin-top: .5rem; font-size: .8rem; }
+.ici-pays .ici-sous { display: block; font-size: .8rem; font-weight: 700; color: var(--doux); }
+.ici-chg { margin-left: auto; border: 0; background: #fff; border-radius: 99px; padding: .4rem .75rem; font: 600 .85rem var(--titre); box-shadow: var(--gomme-doux); color: var(--encre); white-space: nowrap; }
+.acc-meteo .titre-ligne h2 { margin-bottom: .5rem; }
+
+/* ---------- Langues v2 : écran d'entrée clair ---------- */
+.langue-carte { display: flex; align-items: center; gap: .8rem; background: var(--grain), #fff1c9; border-radius: 18px; padding: .8rem 1rem; box-shadow: var(--gomme); }
+.langue-carte .dr { font-size: 2.4rem; line-height: 1; }
+.langue-carte small { display: block; font-weight: 800; font-size: .78rem; opacity: .7; }
+.langue-carte b { font: 700 1.5rem var(--titre); }
+.langue-carte .chg, .ici-chg { margin-left: auto; }
+.langue-carte .chg { border: 0; background: #fff; border-radius: 99px; padding: .45rem .9rem; font: 600 .95rem var(--titre); box-shadow: var(--gomme-doux); color: var(--encre); }
+.cherche-l { display: block; width: 100%; text-align: left; border: 0; background: #fff; border-radius: 16px; padding: .8rem 1rem; margin: 1rem 0; box-shadow: var(--gomme); font: 600 1.05rem var(--titre); color: var(--doux); }
+.actions-l { display: grid; gap: .8rem; }
+.act { display: flex; align-items: center; gap: .9rem; width: 100%; text-align: left; border: 0; border-radius: 18px; padding: .9rem; box-shadow: var(--gomme); background: var(--grain), var(--c); color: var(--encre); font: inherit; }
+.act .ic { font-size: 2.2rem; width: 3rem; text-align: center; flex: none; }
+.act .tx b { font: 700 1.25rem var(--titre); display: block; }
+.act .tx span { font-size: .9rem; font-weight: 600; opacity: .85; }
+.act .fl { margin-left: auto; font-size: 1.5rem; opacity: .45; }
+.mode-l { margin: 1.2rem 0 .5rem; background: #fff; border-radius: 18px; padding: .8rem 1rem; box-shadow: var(--gomme-doux); }
+.mode-l small { font-weight: 800; font-size: .8rem; opacity: .7; }
+.mode-l p { margin: 0; font-size: .88rem; }
+.seg { display: grid; grid-template-columns: 1fr 1fr; gap: .35rem; margin: .5rem 0 .45rem; background: #f1ebe0; border-radius: 14px; padding: .25rem; }
+.seg button { border: 0; background: none; padding: .6rem .3rem; border-radius: 11px; font: 600 1rem var(--titre); color: var(--encre); }
+.seg button.on { background: var(--lagon); color: #fff; }
+.sous-tete { display: flex; align-items: center; gap: .7rem; margin-bottom: .9rem; flex-wrap: wrap; }
+.sous-tete span { font: 600 1rem var(--titre); }
+.retour-l { border: 0; background: #fff; border-radius: 99px; padding: .45rem .9rem; font: 600 1rem var(--titre); box-shadow: var(--gomme-doux); color: var(--encre); }
+.li-l { display: flex; align-items: center; gap: .8rem; width: 100%; text-align: left; border: 0; background: none; padding: .75rem .7rem; border-radius: 14px; font: inherit; color: var(--encre); }
+.li-l.on { background: #fff1c9; }
+.li-l .dr { font-size: 1.8rem; }
+.li-l b { display: block; font: 600 1.15rem var(--titre); }
+.li-l small { font-size: .82rem; opacity: .75; }
+.gros-son { display: inline-flex; align-items: center; gap: .5rem; margin: 1rem auto .2rem; border: 0; background: var(--hibiscus); color: #fff; border-radius: 99px; padding: .8rem 1.6rem; font: 700 1.2rem var(--titre); box-shadow: var(--gomme); }
+.gros-son svg { width: 1.4em; height: 1.4em; }
+.deux-b { display: grid; grid-template-columns: 1fr 1fr; gap: .6rem; margin-top: 1rem; }
+.deux-b button, .b-micro { border: 0; border-radius: 16px; padding: .85rem .4rem; font: 700 1.05rem var(--titre); box-shadow: var(--gomme-doux); color: var(--encre); }
+.b-pas { background: #ffe0e8; } .b-sais { background: #c9e98a; } .b-sais.fait { background: var(--mangue); }
+.b-micro { display: block; width: 100%; margin-top: .6rem; background: #fff; }
+.b-micro.enreg { background: var(--hibiscus); color: #fff; }
+.b-micro svg { width: 1.1em; height: 1.1em; vertical-align: -.15em; }
+.mot .nav-mots { display: flex; justify-content: space-between; gap: .4rem; margin-top: .9rem; }
+.mot .nav-mots .btn svg { width: 1em; height: 1em; vertical-align: -.1em; }
+.mot .b-micro, .mot .deux-b button { font: 700 1.05rem var(--titre); }
