@@ -263,6 +263,78 @@
     </g>
   </svg>`;
 
+  // ---------- Page Accueil : blocs personnalisables (chaque téléphone garde son ordre) ----------
+  const BLOCS = {
+    ici: "🌏 Ici : pays, heure, devise", meteo: "⛅ Météo, marée, soleil", rappels: "📌 Rappels datés", phrase: "🌱 Phrase du jour",
+    chercher: "🔎 Chercher un mot", carnet: "📖 Dernière page du carnet", ecrire: "✏️ Écrire, photo, brouillons", conv: "💱 Convertisseur"
+  };
+  const ORDRE_DEFAUT = ["ici", "meteo", "rappels", "phrase", "chercher", "ecrire", "carnet", "conv"];
+  function ordreAccueil() {
+    const a = etat.accueil || { ordre: ORDRE_DEFAUT, caches: [] };
+    const ordre = a.ordre.filter((k) => BLOCS[k]);
+    ORDRE_DEFAUT.forEach((k) => { if (!ordre.includes(k)) ordre.push(k); });
+    return { ordre, caches: a.caches || [] };
+  }
+  const FUSEAUX = { HK: "Asia/Hong_Kong", PH: "Asia/Manila", VN: "Asia/Ho_Chi_Minh", ID: "Asia/Makassar", TH: "Asia/Bangkok", FR: "Europe/Paris", CN: "Asia/Shanghai" };
+  const heureDans = (tz, d = new Date()) => d.toLocaleTimeString("fr-FR", { timeZone: tz, hour: "2-digit", minute: "2-digit" });
+  function decalage(tz) {
+    const d = new Date(), h = (z) => new Date(d.toLocaleString("en-US", { timeZone: z }));
+    return Math.round((h(tz) - h("Europe/Paris")) / 3600000);
+  }
+  function lieuMeteo() {
+    const s = stats(), e = s.etapeActuelle, c = e ? coord(e) : null;
+    if (s.jour >= 1 && c && c[2] !== "FR") return { nom: e.lieu, lat: c[0], lon: c[1], cc: c[2] };
+    const hk = window.LIEUX["Hong Kong"];
+    return { nom: "Hong Kong", lat: hk[0], lon: hk[1], cc: "HK", avant: true };
+  }
+  const METEO_CODES = [[0, "☀️", "Grand soleil"], [1, "🌤️", "Plutôt beau"], [2, "⛅", "Quelques nuages"], [3, "☁️", "Couvert"], [48, "🌫️", "Brouillard"],
+    [57, "🌦️", "Bruine"], [67, "🌧️", "Pluie"], [77, "❄️", "Neige"], [82, "🌦️", "Averses"], [86, "🌨️", "Averses de neige"], [99, "⛈️", "Orage"]];
+  const meteoCode = (c) => METEO_CODES.find(([max]) => c <= max) || [0, "🌡️", ""];
+  const CLE_METEO = "meteo-cache";
+  async function chargerMeteo(l) {
+    const base = `latitude=${l.lat}&longitude=${l.lon}&timezone=auto`;
+    const [m, mer] = await Promise.all([
+      fetch(`https://api.open-meteo.com/v1/forecast?${base}&current=temperature_2m,weather_code,wind_speed_10m&daily=sunrise,sunset,uv_index_max,temperature_2m_max,temperature_2m_min&forecast_days=2`).then((r) => r.json()),
+      fetch(`https://marine-api.open-meteo.com/v1/marine?${base}&hourly=sea_level_height_msl,wave_height&forecast_days=2`).then((r) => r.ok ? r.json() : null).catch(() => null)
+    ]);
+    const d = { lieu: l.nom, t: Date.now(), m, mer };
+    localStorage.setItem(CLE_METEO, JSON.stringify(d));
+    return d;
+  }
+  function marees(mer) {
+    const h = mer?.hourly, z = h?.sea_level_height_msl;
+    if (!z || z.every((v) => v == null)) return null;
+    const maintenant = Date.now(), res = [];
+    for (let i = 1; i < z.length - 1; i++) {
+      if (z[i] == null || z[i - 1] == null || z[i + 1] == null) continue;
+      const t = new Date(h.time[i] + ":00" + tzIso(mer.utc_offset_seconds)).getTime();
+      if (t < maintenant) continue;
+      if (z[i] > z[i - 1] && z[i] >= z[i + 1]) res.push(["haute", h.time[i]]);
+      if (z[i] < z[i - 1] && z[i] <= z[i + 1]) res.push(["basse", h.time[i]]);
+      if (res.length >= 2) break;
+    }
+    const vagues = h.wave_height?.find((v) => v != null);
+    return { res, vagues };
+  }
+  const tzIso = (s = 0) => { const sg = s < 0 ? "-" : "+", a = Math.abs(s); return `${sg}${String(Math.floor(a / 3600)).padStart(2, "0")}:${String((a % 3600) / 60).padStart(2, "0")}`; };
+  const hh = (iso) => iso ? iso.slice(11, 16).replace(":", "h") : "";
+  function blocMeteoHTML(d, l) {
+    if (!d) return `<p class="petit">${navigator.onLine ? "Chargement de la météo…" : "Pas encore de météo enregistrée : elle s'affichera à la prochaine connexion."}</p>`;
+    const c = d.m.current || {}, dl = d.m.daily || {}, [, em, lib] = meteoCode(c.weather_code ?? 0);
+    const age = Math.round((Date.now() - d.t) / 60000);
+    const quand = age < 60 ? `il y a ${Math.max(1, age)} min` : age < 1440 ? `il y a ${Math.round(age / 60)} h` : `le ${new Date(d.t).toLocaleDateString("fr-FR", { day: "numeric", month: "short" })}`;
+    const mr = marees(d.mer);
+    return `<div class="mt-ligne"><span class="mt-em">${em}</span><div><b class="mt-temp">${Math.round(c.temperature_2m)}°</b><span>${lib}${dl.temperature_2m_max ? ` · ${Math.round(dl.temperature_2m_min[0])}° / ${Math.round(dl.temperature_2m_max[0])}°` : ""}</span></div></div>
+      <div class="mt-puces">
+        ${dl.sunrise ? `<span>🌅 ${hh(dl.sunrise[0])}</span><span>🌇 ${hh(dl.sunset[0])}</span>` : ""}
+        ${dl.uv_index_max ? `<span>UV ${Math.round(dl.uv_index_max[0])}${dl.uv_index_max[0] >= 8 ? " ⚠️" : ""}</span>` : ""}
+        ${c.wind_speed_10m != null ? `<span>💨 ${Math.round(c.wind_speed_10m)} km/h</span>` : ""}
+        ${mr ? mr.res.map(([k, t]) => `<span>🌊 ${k === "haute" ? "haute" : "basse"} ${hh(t)}</span>`).join("") : ""}
+        ${mr && mr.vagues != null ? `<span>vagues ${mr.vagues.toFixed(1).replace(".", ",")} m</span>` : ""}
+      </div>
+      <p class="petit">${esc(d.lieu)}${l.avant ? " (avant le départ)" : ""} · mis à jour ${quand}${mr ? " · marées estimées, à vérifier sur place" : ""}</p>`;
+  }
+
   function pageAccueil() {
     document.body.classList.add("sans-tete");
     const s = stats();
@@ -274,34 +346,93 @@
       const ici = s.etapeActuelle;
       sur = "Jour"; gros = String(s.jour); sous = ici ? esc(ici.lieu) : "En route";
     }
-    const prochains = etat.rappels.filter((r) => !r.fait).sort((a, b) => (a.date || "9").localeCompare(b.date || "9")).slice(0, 3);
-    const lang = paysActuel();
-    const motsLang = window.MOTS.filter((m) => m[lang]);
-    const motDuJour = motsLang[(Math.floor(Date.now() / 86400000)) % motsLang.length];
+    const { ordre, caches } = ordreAccueil();
+    const l = lieuMeteo(), P = window.PAYS[l.cc] || {}, tz = FUSEAUX[l.cc] || "Asia/Manila";
+
+    const B = {
+      ici: () => {
+        const dec = decalage(tz), d = DEVISES[P.monnaie] ? P.monnaie : deviseActuelle();
+        return `<section class="carte-acc acc-ici"><div class="ici-pays"><span class="ici-drap">${P.drapeau || "🌏"}</span><div><small>${l.avant ? "Première étape" : "Nous sommes"}</small><b>${esc(P.nom || l.nom)}</b></div></div>
+          <div class="ici-grille">
+            <div><small>Là-bas</small><b id="hLoc">${heureDans(tz)}</b></div>
+            <div><small>France</small><b id="hFr">${heureDans("Europe/Paris")}</b><span>${dec > 0 ? "+" : ""}${dec} h là-bas</span></div>
+            <div><small>Monnaie</small><b>${DEVISES[d] ? DEVISES[d][0] : ""} ${d}</b><span>1 € ≈ ${fmtDev(etat.taux[d], d)}</span></div>
+          </div></section>`;
+      },
+      meteo: () => `<section class="carte-acc acc-meteo"><h2>Météo</h2><div id="zMeteo">${blocMeteoHTML(JSON.parse(localStorage.getItem(CLE_METEO) || "null"), l)}</div></section>`,
+      rappels: () => {
+        const r = etat.rappels.filter((x) => !x.fait && x.date).sort((a, b) => a.date.localeCompare(b.date)).slice(0, 3);
+        return `<section class="carte-acc acc-rappels"><div class="titre-ligne"><h2>📌 À venir</h2><a href="#/recap" class="lien">Tout voir</a></div>
+          ${r.length ? r.map(rappelHTML).join("") : `<p class="vide">Aucun rappel daté à venir 🎉</p>`}</section>`;
+      },
+      phrase: () => {
+        const Ph = window.PHRASES, i = ui.phrase ?? (Math.floor(Date.now() / 86400000) % Ph.length), [t, a] = Ph[i];
+        return `<section class="carte-acc acc-phrase"><small>Phrase du jour</small><blockquote>${esc(t)}</blockquote><div class="ph-pied"><cite>${esc(a)}</cite><button class="lien-mini" id="phAutre">une autre ↻</button></div></section>`;
+      },
+      chercher: () => `<form class="carte-acc acc-chercher" id="fCh"><span>🔎</span><input id="accQ" type="search" placeholder="Chercher un mot ou une phrase…" autocomplete="off" aria-label="Chercher un mot"></form>`,
+      ecrire: () => `<section class="carte-acc acc-ecrire"><button class="ec-btn" id="acEcr"><span>✏️</span>Écrire</button><button class="ec-btn" id="acPho"><span>📷</span>Photo</button><a class="ec-btn" href="#/carnet" id="acBr"><span>📝</span>Brouillons <i id="nbBr"></i></a></section>`,
+      carnet: () => {
+        const posts = JSON.parse(localStorage.getItem("carnet-cache") || "[]"), p = posts[0];
+        const vu = localStorage.getItem("carnet-vu") || "";
+        const nouv = posts.flatMap((x) => (x.commentaires || []).map((c) => ({ ...c, post: x }))).filter((c) => c.created_at > vu).sort((a, b) => b.created_at.localeCompare(a.created_at));
+        if (!p) return `<section class="carte-acc acc-carnet"><h2>📖 Carnet</h2><p class="vide">Pas encore de page. La première ?</p></section>`;
+        const img = (p.medias || []).find((m) => m.type !== "audio" && (m.type !== "video" || m.vignette));
+        return `<a class="carte-acc acc-carnet" href="#/carnet"><h2>📖 Dernière page</h2>
+          <div class="cr-post">${img ? `<img src="${esc(window.CARNET.urlMedia(img.vignette || img.chemin))}" alt="" loading="lazy">` : ""}<div><b>${esc(p.titre || new Date(p.jour + "T12:00").toLocaleDateString("fr-FR", { day: "numeric", month: "long" }))}</b><p>${esc((p.texte || "").slice(0, 110))}${(p.texte || "").length > 110 ? "…" : ""}</p></div></div>
+          ${nouv.length ? `<div class="cr-coms"><small>💬 ${nouv.length} nouveau${nouv.length > 1 ? "x" : ""} commentaire${nouv.length > 1 ? "s" : ""}</small>${nouv.slice(0, 3).map((c) => `<div><b>${esc(c.nom)}</b> ${esc(c.texte.slice(0, 80))}</div>`).join("")}</div>` : ""}</a>`;
+      },
+      conv: () => miniConv()
+    };
 
     vue.innerHTML = `
       <section class="hero">${SCENE}
         <button class="icon-btn reglages-hero" data-reglages aria-label="Réglages">${ICONES.reglages}</button>
         <div class="compte"><small>${sur}</small><b>${gros}</b><span>${sous}</span></div>
       </section>
-      <div class="tuiles">
-        <div class="tuile" style="--c:var(--mangue)"><b>${fmtNb(s.parcouru)}&nbsp;km</b><span>sur ${fmtNb(s.prevu)}</span></div>
-        <div class="tuile" style="--c:#7fd6c9"><b>${s.pays}</b><span>pays</span></div>
-        <div class="tuile" style="--c:#ffc2cf"><b>${s.mots}</b><span>mots appris</span></div>
-        <div class="tuile" style="--c:#c9e98a"><b>${s.rappelsRestants}</b><span>à faire</span></div>
-      </div>
-      <section class="etiquette-mot">
-        <div class="em-mot">${motDuJour.e}</div>
-        <div class="txt"><small>Mot du jour · ${esc(window.LANGUES[lang].nom.split(" ")[0])}</small><b class="${motDuJour[lang].t.length > 13 ? "long" : ""}">${esc(motDuJour[lang].t)}</b><span>${esc(motDuJour.fr)}</span></div>
-        ${etat.son ? `<button class="son" id="sonJour" aria-label="Écouter">${ICONES.son}</button>` : ""}
-      </section>
-      ${miniConv()}
-      <section class="section">
-        <div class="titre-ligne"><h2>À ne pas oublier</h2><a href="#/recap" class="lien">Tout voir</a></div>
-        ${prochains.length ? prochains.map(rappelHTML).join("") : `<p class="vide">Tout est fait 🎉</p>`}
-      </section>`;
-    if (etat.son) $("#sonJour").onclick = () => parler(lang, motDuJour);
+      <div class="acc-blocs">${ordre.filter((k) => !caches.includes(k)).map((k) => B[k]()).join("")}</div>
+      <button class="btn sec perso-btn" id="persoAcc">🧩 Personnaliser l'accueil</button>`;
+
+    // Branchements
     brancherRappels(); brancherMiniConv();
+    const ph = $("#phAutre"); if (ph) ph.onclick = () => { const n = window.PHRASES.length; let i; do i = Math.floor(Math.random() * n); while (i === ui.phrase && n > 1); ui.phrase = i; rendre(); };
+    const fch = $("#fCh"); if (fch) fch.onsubmit = (ev) => { ev.preventDefault(); ui.langMode = "chercher"; ui.chQ = $("#accQ").value.trim(); location.hash = "#/langues"; };
+    const ca = window.CARNET_APP;
+    if ($("#acEcr")) {
+      $("#acEcr").onclick = () => ca.editeur({ apres: rendre });
+      $("#acPho").onclick = () => ca.editeur({ photo: true, apres: rendre });
+      ca.brouillonsTout().then((b) => { const n = $("#nbBr"); if (n && b.length) n.textContent = b.length; }).catch(() => {});
+    }
+    if ($("#hLoc")) { clearInterval(ui.horloge); ui.horloge = setInterval(() => { const a = $("#hLoc"); if (!a) return clearInterval(ui.horloge); a.textContent = heureDans(tz); $("#hFr").textContent = heureDans("Europe/Paris"); }, 20000); }
+    $("#persoAcc").onclick = personnaliserAccueil;
+
+    // Rafraîchissements en ligne (on garde le cache si ça échoue)
+    if (navigator.onLine && $("#zMeteo")) {
+      const c = JSON.parse(localStorage.getItem(CLE_METEO) || "null");
+      if (!c || c.lieu !== l.nom || Date.now() - c.t > 3600000) chargerMeteo(l).then((d) => { const z = $("#zMeteo"); if (z) z.innerHTML = blocMeteoHTML(d, l); }).catch(() => {});
+    }
+    if (navigator.onLine && ordre.includes("carnet") && !caches.includes("carnet") && Date.now() - (ui.carnetMaj || 0) > 300000) {
+      ui.carnetMaj = Date.now();
+      window.CARNET.chargerPosts().then((p) => { const avant = localStorage.getItem("carnet-cache"), apres = JSON.stringify(p); if (avant !== apres) { localStorage.setItem("carnet-cache", apres); if (["", "accueil"].includes(route())) rendre(); } }).catch(() => {});
+    }
+  }
+
+  function personnaliserAccueil() {
+    const st = ordreAccueil();
+    feuille(`<h2>Mon accueil</h2><p class="petit">Réglage propre à ce téléphone. Monte, descends, masque ce que tu veux.</p><div id="persoListe"></div>
+      <div class="rangee"><button class="btn" id="persoOk">C'est bon</button><button class="btn sec" id="persoRaz">Ordre d'origine</button></div>`, (o) => {
+    const dessiner = () => {
+      $("#persoListe", o).innerHTML = st.ordre.map((k, i) => `<div class="perso-ligne ${st.caches.includes(k) ? "masque" : ""}">
+        <button class="perso-oeil" data-oeil="${k}" aria-label="Afficher ou masquer">${st.caches.includes(k) ? "🙈" : "👁️"}</button>
+        <span>${BLOCS[k]}</span>
+        <button data-mv="${i}" data-d="-1" ${i === 0 ? "disabled" : ""} aria-label="Monter">▲</button><button data-mv="${i}" data-d="1" ${i === st.ordre.length - 1 ? "disabled" : ""} aria-label="Descendre">▼</button></div>`).join("");
+      o.querySelectorAll("[data-oeil]").forEach((b) => b.onclick = () => { const k = b.dataset.oeil; st.caches = st.caches.includes(k) ? st.caches.filter((x) => x !== k) : [...st.caches, k]; dessiner(); });
+      o.querySelectorAll("[data-mv]").forEach((b) => b.onclick = () => { const i = +b.dataset.mv, j = i + +b.dataset.d; [st.ordre[i], st.ordre[j]] = [st.ordre[j], st.ordre[i]]; dessiner(); });
+    };
+    dessiner();
+    const garder = () => { etat.accueil = { ordre: st.ordre, caches: st.caches }; sauver(); rendre(); };
+    $("#persoOk", o).onclick = () => { garder(); fermerFeuille(); };
+    $("#persoRaz", o).onclick = () => { st.ordre = [...ORDRE_DEFAUT]; st.caches = []; dessiner(); };
+    });
   }
 
   // ---------- Page Langues ----------
@@ -787,7 +918,7 @@
   };
 
   // ---------- Hors ligne ----------
-  const VERSION = "0.9.1";
+  const VERSION = "0.10.0";
   const majReseau = () => { $("#horsLigne").hidden = navigator.onLine; };
   window.addEventListener("online", majReseau); window.addEventListener("offline", majReseau); majReseau();
   if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});

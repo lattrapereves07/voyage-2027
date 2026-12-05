@@ -11,11 +11,18 @@ window.CARNET_APP = (() => {
 
   // ---------- File d'attente (IndexedDB) ----------
   const db = new Promise((ok, ko) => {
-    const r = indexedDB.open("voyage2027-carnet", 1);
-    r.onupgradeneeded = () => r.result.createObjectStore("attente", { keyPath: "client_id" });
+    const r = indexedDB.open("voyage2027-carnet", 2);
+    r.onupgradeneeded = () => {
+      if (!r.result.objectStoreNames.contains("attente")) r.result.createObjectStore("attente", { keyPath: "client_id" });
+      if (!r.result.objectStoreNames.contains("brouillons")) r.result.createObjectStore("brouillons", { keyPath: "id" });
+    };
     r.onsuccess = () => ok(r.result); r.onerror = () => ko(r.error);
   });
-  const tx = async (mode, fn) => { const d = await db; return new Promise((ok, ko) => { const t = d.transaction("attente", mode); const res = fn(t.objectStore("attente")); t.oncomplete = () => ok(res && res.result); t.onerror = () => ko(t.error); }); };
+  const tx = async (mode, fn, store = "attente") => { const d = await db; return new Promise((ok, ko) => { const t = d.transaction(store, mode); const res = fn(t.objectStore(store)); t.oncomplete = () => ok(res && res.result); t.onerror = () => ko(t.error); }); };
+  // Brouillons : pages pas encore prêtes, gardées sur le téléphone
+  const brouillonsTout = () => tx("readonly", (s) => s.getAll(), "brouillons");
+  const brouillonMettre = (x) => tx("readwrite", (s) => s.put(x), "brouillons");
+  const brouillonSuppr = (id) => tx("readwrite", (s) => s.delete(id), "brouillons");
   const attenteTout = () => tx("readonly", (s) => s.getAll());
   const attenteMettre = (x) => tx("readwrite", (s) => s.put(x));
   const attenteSuppr = (id) => tx("readwrite", (s) => s.delete(id));
@@ -153,6 +160,8 @@ window.CARNET_APP = (() => {
   async function page(vue) {
     vueEl = vue;
     const attente = await attenteTout();
+    const brouillons = (await brouillonsTout()).sort((a, b) => b.maj - a.maj);
+    localStorage.setItem("carnet-vu", new Date().toISOString());
     let posts = JSON.parse(localStorage.getItem(CACHE) || "[]");
     const urlsLocales = [];
     const rendreTout = () => {
@@ -171,9 +180,14 @@ window.CARNET_APP = (() => {
             · <a href="carnet.html" target="_blank" rel="noopener">voir la page des proches ↗</a></p>
           ${code() ? "" : `<p class="petit" style="color:var(--rouge)">Code famille manquant : touche « Code famille » pour pouvoir publier.</p>`}
         </section>
+        ${brouillons.length ? `<section class="bloc brouillons"><h3>📝 Brouillons</h3>${brouillons.map((b) => `<div class="brouillon">
+          <span class="txt"><b>${esc(b.e.titre || (b.e.texte || "").slice(0, 40) || "Sans titre")}</b><span class="petit">${b.e.fichiers.length ? `📷 ${b.e.fichiers.length} · ` : ""}${new Date(b.maj).toLocaleString("fr-FR", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}</span></span>
+          <button class="btn mini" data-brouv="${b.id}">Reprendre</button><button class="lien-mini" data-brsup="${b.id}" aria-label="Supprimer">✕</button></div>`).join("")}</section>` : ""}
         ${pagesAttente}
         ${posts.map((p) => window.CARNET.rendrePost(p, { famille: true })).join("") || (attente.length ? "" : `<section class="bloc mot"><div class="em">📖</div><p>Le carnet est tout neuf. Première page ?</p></section>`)}`;
       $("#ecrire", vue).onclick = () => editeur();
+      vue.querySelectorAll("[data-brouv]").forEach((b) => b.onclick = () => editeur({ brouillon: brouillons.find((x) => x.id === b.dataset.brouv) }));
+      vue.querySelectorAll("[data-brsup]").forEach((b) => b.onclick = async () => { if (confirm("Supprimer ce brouillon ?")) { await brouillonSuppr(b.dataset.brsup); rafraichir(); } });
       $("#regCarnet", vue).onclick = reglages;
       const s = $("#syncMaint", vue); if (s) s.onclick = () => synchroniser(false);
       window.CARNET.brancher(vue, { nomParDefaut: auteurDefaut(), apres: charger });
@@ -218,8 +232,11 @@ window.CARNET_APP = (() => {
   // ---------- Éditeur de page ----------
   const HUMEURS = ["😀", "😂", "🤩", "🥰", "😋", "😴", "😮", "😎", "😢", "😡", "🤒", "🙈", "💪", "🐢", "🌊", "🍦"];
 
-  function editeur() {
-    const e = { auteur: auteurDefaut(), titre: "", jour: aujISO(), lieu: A().lieuActuel() || "", texte: "", isao: [], gommettes: null, fichiers: [], voix: null, occupe: 0 };
+  function editeur(opts = {}) {
+    const br = opts.brouillon;
+    const idBrouillon = br ? br.id : uid();
+    const e = br ? { ...br.e, occupe: 0, fichiers: br.e.fichiers.map((f) => ({ ...f, apercu: URL.createObjectURL(f.vignetteBlob || f.blob) })), voix: br.e.voix ? { blob: br.e.voix.blob, apercu: URL.createObjectURL(br.e.voix.blob) } : null }
+      : { auteur: auteurDefaut(), titre: "", jour: aujISO(), lieu: A().lieuActuel() || "", texte: "", isao: [], gommettes: null, fichiers: [], voix: null, occupe: 0 };
     const o = document.createElement("div");
     o.className = "atelier"; o.style.overflowY = "auto"; o.style.display = "block";
     document.body.appendChild(o);
@@ -227,7 +244,7 @@ window.CARNET_APP = (() => {
 
     const rendre = () => {
       o.innerHTML = `
-        <div class="atelier-haut"><button class="btn sec mini" id="eAnn">Annuler</button><b>Nouvelle page</b><button class="btn corail mini" id="eOk" ${e.occupe ? "disabled" : ""}>Publier</button></div>
+        <div class="atelier-haut"><button class="btn sec mini" id="eAnn">Annuler</button><b>${br ? "Brouillon" : "Nouvelle page"}</b><button class="btn corail mini" id="eOk" ${e.occupe ? "disabled" : ""}>Publier</button></div>
         <div class="chips">${["Louis", "Mathilde", "Tous les trois"].map((n) => `<button class="chip ${n === e.auteur ? "actif" : ""}" data-aut="${n}">${n}</button>`).join("")}</div>
         <label class="champ">Titre<input id="eT" value="${esc(e.titre)}" placeholder="Le jour où Isao a vu une tortue"></label>
         <div class="deux"><label class="champ">Jour<input type="date" id="eJ" value="${e.jour}"></label><label class="champ">Lieu<input id="eL" value="${esc(e.lieu)}"></label></div>
@@ -252,8 +269,15 @@ window.CARNET_APP = (() => {
             ${e.gommettes ? `<div class="pc-gommettes" style="transform:none">${window.GOMMETTES.rendre(e.gommettes)}</div>` : ""}
             <button class="btn sec" id="eGom">${e.gommettes ? "Modifier le dessin" : "Dessin à gommettes"}</button>
           </div>
-        </section>`;
+        </section>
+        <div class="rangee" style="justify-content:center;margin:1rem 0 2rem"><button class="btn sec" id="eBrouillon" ${e.occupe ? "disabled" : ""}>📝 Garder en brouillon</button></div>`;
 
+      $("#eBrouillon", o).onclick = async () => {
+        garder();
+        const { occupe, progres, ...reste } = e;
+        await brouillonMettre({ id: idBrouillon, maj: Date.now(), e: { ...reste, fichiers: e.fichiers.map(({ apercu, ...f }) => f), voix: e.voix ? { blob: e.voix.blob } : null } });
+        fermer(); A().toast("Brouillon gardé sur le téléphone 📝"); rafraichir(); opts.apres && opts.apres();
+      };
       $("#eAnn", o).onclick = () => { if (!e.texte && !e.fichiers.length || confirm("Abandonner cette page ?")) fermer(); };
       o.querySelectorAll("[data-aut]").forEach((b) => b.onclick = () => { garder(); e.auteur = b.dataset.aut; rendre(); });
       o.querySelectorAll("[data-hum]").forEach((b) => b.onclick = () => {
@@ -291,7 +315,8 @@ window.CARNET_APP = (() => {
           client_id: uid(), cree: Date.now(), fichiers,
           post: { auteur: e.auteur, titre: e.titre.trim(), jour: e.jour, lieu: e.lieu.trim(), texte: e.texte.trim(), isao: e.isao, gommettes: e.gommettes }
         });
-        fermer();
+        if (br) await brouillonSuppr(idBrouillon);
+        fermer(); opts.apres && opts.apres();
         A().toast(navigator.onLine ? "Enregistrée, publication…" : "Enregistrée ✔︎ Elle partira dès qu'il y a du réseau");
         rafraichir();
         synchroniser(false);
@@ -302,6 +327,7 @@ window.CARNET_APP = (() => {
       e.titre = g("#eT") ?? e.titre; e.jour = g("#eJ") || e.jour; e.lieu = g("#eL") ?? e.lieu; e.texte = g("#eX") ?? e.texte;
     };
     rendre();
+    if (opts.photo) setTimeout(() => { const f = $("#eF", o); if (f) f.click(); }, 0);
   }
 
   // Message vocal d'Isao (60 s max)
@@ -403,5 +429,5 @@ window.CARNET_APP = (() => {
     rendre();
   }
 
-  return { page, synchroniser, enAttente: async () => (await attenteTout()).length };
+  return { page, synchroniser, editeur, brouillonsTout, enAttente: async () => (await attenteTout()).length };
 })();
