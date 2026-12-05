@@ -796,7 +796,7 @@
   };
 
   // ---------- Hors ligne ----------
-  const VERSION = "0.7.0";
+  const VERSION = "0.8.0";
   const majReseau = () => { $("#horsLigne").hidden = navigator.onLine; };
   window.addEventListener("online", majReseau); window.addEventListener("offline", majReseau); majReseau();
   if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
