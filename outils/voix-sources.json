@@ -45,6 +45,28 @@
    "enfant",
    "monfils"
   ],
-  "url": "https://elevenlabsusercontent.com/database/workspace/5dbff9a74feb4e769d636f22ebda6ebd/content_generation/yYVd56bgDAi1SnVHhPbp/YFbTNGh383a8AmZ89jix/content.mp3?Expires=1796486400&KeyName=assets-cdn-key-1&Signature=G5BRdz6isHTiLAcHg2j2Wr8Byq4="
+  "url": "https://elevenlabsusercontent.com/database/workspace/5dbff9a74feb4e769d636f22ebda6ebd/content_generation/yYVd56bgDAi1SnVHhPbp/YFbTNGh383a8AmZ89jix/content.mp3?Expires=1796486400&KeyName=assets-cdn-key-1&Signature=G5BRdz6isHTiLAcHg2j2Wr8Byq4=",
+  "debuts": [
+   0,
+   1.44,
+   2.96,
+   3.96,
+   6.0,
+   7.2,
+   8.88,
+   10.64,
+   12.64,
+   14.4,
+   16.08,
+   17.52,
+   19.08,
+   21.0,
+   23.68,
+   25.52,
+   27.36,
+   29.32,
+   31.12,
+   32.72
+  ]
  }
 }

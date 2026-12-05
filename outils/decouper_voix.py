@@ -46,7 +46,13 @@ def main():
                 urllib.request.urlretrieve(m["url"], t.name)
             except Exception as e:
                 rate.append(f"{cle}: téléchargement impossible ({e})"); continue
-            segs = decouper(t.name, len(ids))
+            if m.get("debuts") and len(m["debuts"]) == len(ids):
+                # Débuts de chaque mot donnés par l'horodatage d'ElevenLabs : coupe précise
+                duree = float(subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", t.name], capture_output=True, text=True).stdout)
+                d = m["debuts"] + [duree + 0.1]
+                segs = [(max(0, d[i] - 0.06), d[i + 1] - 0.04) for i in range(len(ids))]
+            else:
+                segs = decouper(t.name, len(ids))
             if not segs:
                 rate.append(f"{cle}: découpage impossible"); continue
             for i, (a, b) in zip(ids, segs):
