@@ -275,15 +275,14 @@ window.CARNET_APP = (() => {
           <form class="e-cherche" id="eLF" ${e.place && !e.chLieu ? "hidden" : ""}><input id="eLQ" placeholder="Une ville, une plage, une adresse…" value="${esc(e.lieuQ || "")}"><button class="btn sec mini">Chercher</button></form>
           <div id="eLR">${(e.lieuxTrouves || []).map((x, i) => `<button class="e-res" data-res="${i}"><b>${esc(x.ville)}</b> ${window.CARNET.DRAPEAUX(x.pays)}<small>${esc(x.detail)}</small></button>`).join("")}</div>
           <button class="btn sec mini" id="eGps" ${e.place && !e.chLieu ? "hidden" : ""}>📍 Là où je suis</button>
-          <p class="petit">Les proches ne voient que la ville, jamais l'adresse.</p>
-          <h3 style="margin-top:.8rem">Météo ${e.meteoAuto ? `<small class="petit">(la vraie, à corriger si besoin)</small>` : ""}</h3>
+          <h3 style="margin-top:.8rem">Météo</h3>
           <div class="chips">${Object.entries(window.CARNET.METEO).map(([k, [em, lib]]) => `<button class="chip ${e.meteo === k ? "actif" : ""}" data-met="${k}">${em} ${lib}</button>`).join("")}</div>
           <label class="champ e-temp">Température<span><input id="eTp" inputmode="numeric" value="${e.temp ?? ""}"> °C</span></label>
         </section>
         <label class="champ">Récit<textarea id="eX" rows="7" placeholder="Raconte…">${esc(e.texte)}</textarea></label>
 
         <section class="bloc"><h3>Photos & vidéos</h3>
-          <div class="miniatures" id="eMin">${e.fichiers.map((f, i) => `<div class="vign">${f.genre === "video" ? "🎬" : `<img src="${f.apercu}">`}<button data-supf="${i}">✕</button></div>`).join("")}</div>
+          <div class="miniatures" id="eMin">${e.fichiers.map((f, i) => `<div class="vign-l"><div class="vign">${f.genre === "video" ? "🎬" : `<img src="${f.apercu}">`}<button data-supf="${i}">✕</button></div><input data-leg="${i}" maxlength="80" placeholder="Légende" value="${esc(f.legende || "")}"></div>`).join("")}</div>
           ${e.occupe ? `<p class="petit">Compression en cours… ${e.progres || ""} Garde l'écran allumé.</p>` : ""}
           <label class="btn sec" style="display:inline-block">+ Ajouter<input type="file" id="eF" accept="image/*,video/*" multiple hidden></label>
           <p class="petit">Les photos et vidéos sont allégées automatiquement avant l'envoi.</p>
@@ -367,7 +366,7 @@ window.CARNET_APP = (() => {
       $("#eOk", o).onclick = async () => {
         garder();
         if (!e.titre && !e.texte && !e.fichiers.length && !e.gommettes && !e.voix && !e.isao.length) { A().toast("La page est vide"); return; }
-        const fichiers = e.fichiers.map(({ genre, blob, type, vignetteBlob, w, h }) => ({ genre, blob, type, vignetteBlob, w, h }));
+        const fichiers = e.fichiers.map(({ genre, blob, type, vignetteBlob, w, h, legende }) => ({ genre, blob, type, vignetteBlob, w, h, legende: (legende || "").trim() || null }));
         if (e.voix) fichiers.push({ genre: "audio", blob: e.voix.blob, type: e.voix.blob.type || "audio/webm", legende: "La voix d'Isao" });
         await attenteMettre({
           client_id: uid(), cree: Date.now(), fichiers,
@@ -383,6 +382,7 @@ window.CARNET_APP = (() => {
     };
     const garder = () => {
       const g = (id) => { const el = $(id, o); return el ? el.value : null; };
+      o.querySelectorAll("[data-leg]").forEach((i) => { const f = e.fichiers[+i.dataset.leg]; if (f) f.legende = i.value; });
       e.titre = g("#eT") ?? e.titre; e.jour = g("#eJ") || e.jour; e.texte = g("#eX") ?? e.texte;
       const tp = g("#eTp"); if (tp !== null) e.temp = tp.trim() === "" || isNaN(+tp.replace(",", ".")) ? null : Math.round(+tp.replace(",", "."));
     };

@@ -67,7 +67,6 @@
     <p class="notif-aide" id="notifAide" hidden></p>
   </header>
   <main id="pages"><div class="charge">On ouvre le carnet…</div></main>
-  <footer>Un petit mot, une réaction : ça nous fait toujours très plaisir 💛</footer>
   <script src="js/config.js"></script>
   <script src="js/gommettes.js"></script>
   <script src="js/carnet-commun.js"></script>
@@ -152,6 +151,11 @@
       const b64 = (s) => { const p = "=".repeat((4 - s.length % 4) % 4), r = atob((s + p).replace(/-/g, "+").replace(/_/g, "/")); return Uint8Array.from(r, (c) => c.charCodeAt(0)); };
       const notifier = (corps) => fetch(`${CARNET_CFG.url}/functions/v1/carnet-notifier`, { method: "POST", headers: { apikey: CARNET_CFG.cle, Authorization: "Bearer " + CARNET_CFG.cle, "Content-Type": "application/json" }, body: JSON.stringify(corps) }).then((r) => { if (!r.ok) throw new Error(); });
       let reg = null; try { reg = await navigator.serviceWorker.register("proches/sw.js", { scope: "proches/" }); } catch { return; }
+      // L'abonnement exige un service worker déjà actif
+      const actif = () => reg.active ? Promise.resolve() : new Promise((ok) => {
+        const sw = reg.installing || reg.waiting; if (!sw) return ok();
+        sw.addEventListener("statechange", () => { if (sw.state === "activated") ok(); });
+      });
       const etat = async () => {
         const sub = await reg.pushManager.getSubscription();
         btn.classList.toggle("on", !!sub); btn.textContent = sub ? "🔕 Ne plus être prévenu" : "🔔 Me prévenir des nouvelles pages"; btn.hidden = false;
@@ -165,9 +169,9 @@
           if (sub) { await notifier({ action: "desabonner", endpoint: sub.endpoint }).catch(() => {}); await sub.unsubscribe(); }
           else {
             if (await Notification.requestPermission() !== "granted") { aide.hidden = false; aide.textContent = "Les notifications sont bloquées pour cette page : autorise-les dans les réglages du navigateur."; }
-            else { const s = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64(cle) }); await notifier({ action: "abonner", abonnement: s.toJSON() }); aide.hidden = false; aide.textContent = "C'est noté : tu recevras une notification à chaque nouvelle page 💌"; }
+            else { await actif(); const s = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64(cle) }); await notifier({ action: "abonner", abonnement: s.toJSON() }); aide.hidden = false; aide.textContent = "C'est noté : tu recevras une notification à chaque nouvelle page 💌"; }
           }
-        } catch { aide.hidden = false; aide.textContent = "Ça n'a pas marché, réessaie avec du réseau."; }
+        } catch (err) { aide.hidden = false; aide.textContent = `Ça n'a pas marché (${(err && (err.name + " : " + err.message)) || "erreur"}).`; }
         btn.disabled = false; etat();
       };
     })();

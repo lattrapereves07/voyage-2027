@@ -47,16 +47,18 @@ window.CARNET = (() => {
     const medias = (p.medias || []).filter((m) => m.type !== "audio").map((m) => {
       const src = m.local || urlMedia(m.chemin);
       const vign = m.vignetteLocal || (m.vignette ? urlMedia(m.vignette) : "");
-      return m.type === "video"
+      const corps = m.type === "video"
         ? `<video crossorigin="anonymous" src="${esc(src)}" ${vign ? `poster="${esc(vign)}"` : ""} controls playsinline preload="none"></video>`
-        : `<img crossorigin="anonymous" src="${esc(src)}" alt="" loading="lazy" data-zoom>`;
+        : `<img crossorigin="anonymous" src="${esc(src)}" alt="${esc(m.legende || "")}" loading="lazy" data-zoom>`;
+      return `<figure>${corps}<figcaption>${esc(m.legende || "")}</figcaption></figure>`;
     }).join("");
     const compte = {};
     (p.reactions || []).forEach((r) => { compte[r.emoji] = (compte[r.emoji] || 0) + 1; });
     const coms = (p.commentaires || []).slice().sort((a, b) => a.created_at.localeCompare(b.created_at));
     return `<article class="page-carnet" data-post="${esc(p.id || "")}">
       <div class="pc-date">${esc(fmtJour(p.jour))}${(p.ville || p.lieu) ? ` · 📍 ${esc(p.ville || p.lieu)}${p.pays ? " " + DRAPEAUX(p.pays) : ""}` : ""}</div>
-      ${p.meteo || p.temp != null || p.tz ? `<div class="pc-meteo">${p.meteo && METEO[p.meteo] ? `<span title="${METEO[p.meteo][1]}">${METEO[p.meteo][0]} ${METEO[p.meteo][1]}</span>` : ""}${p.temp != null ? `<span>🌡️ ${Math.round(p.temp)} °C</span>` : ""}${p.tz ? `<span>🕐 <b data-heure-tz="${esc(p.tz)}">${heureA(p.tz)}</b> là-bas en ce moment</span>` : ""}</div>` : ""}
+      ${p.meteo || p.temp != null ? `<div class="pc-meteo"><i>Ce jour-là</i>${p.meteo && METEO[p.meteo] ? `<span>${METEO[p.meteo][0]} ${METEO[p.meteo][1]}</span>` : ""}${p.temp != null ? `<span>${Math.round(p.temp)} °C</span>` : ""}</div>` : ""}
+      ${p.tz ? `<div class="pc-meteo"><i>Maintenant</i><span>🕐 <b data-heure-tz="${esc(p.tz)}">${heureA(p.tz)}</b></span>${p.lat != null ? `<span data-mnow="${p.lat},${p.lon}" hidden></span>` : ""}</div>` : ""}
       ${p.titre ? `<h2 class="pc-titre">${esc(p.titre)}</h2>` : ""}
       <div class="pc-auteur">par ${esc(p.auteur)}${enAttente ? ' · <span class="pc-attente">⏳ en attente de réseau</span>' : ""}</div>
       ${p.texte ? `<div class="pc-texte">${texteEnParagraphes(p.texte)}</div>` : ""}
@@ -82,8 +84,9 @@ window.CARNET = (() => {
   function brancher(conteneur, { nomParDefaut = "", apres } = {}) {
     conteneur.querySelectorAll(".pc-medias img[data-zoom]").forEach((img) => img.onclick = () => {
       const imgs = [...img.closest(".pc-medias").querySelectorAll("img[data-zoom]")];
-      visionneuse(imgs.map((i) => i.src), imgs.indexOf(img));
+      visionneuse(imgs.map((i) => ({ src: i.src, leg: i.alt })), imgs.indexOf(img));
     });
+    meteoMaintenant(conteneur);
     const nomMemo = () => localStorage.getItem("carnet-nom") || nomParDefaut;
     conteneur.querySelectorAll(".pc-form input[name=nom]").forEach((i) => { if (!i.value) i.value = nomMemo(); });
     conteneur.querySelectorAll("[data-reac]").forEach((b) => b.onclick = async () => {
@@ -113,7 +116,7 @@ window.CARNET = (() => {
   function visionneuse(srcs, depart = 0) {
     const v = document.createElement("div");
     v.className = "visionneuse";
-    v.innerHTML = `<div class="vz-bande">${srcs.map((s) => `<div class="vz-case"><img src="${esc(s)}" alt=""></div>`).join("")}</div>
+    v.innerHTML = `<div class="vz-bande">${srcs.map((s) => `<figure class="vz-case"><img src="${esc(s.src)}" alt="">${s.leg ? `<figcaption>${esc(s.leg)}</figcaption>` : ""}</figure>`).join("")}</div>
       <button class="vz-fermer" aria-label="Fermer">✕</button>${srcs.length > 1 ? `<div class="vz-compte"><span>${depart + 1}</span> / ${srcs.length}</div>` : ""}`;
     document.body.appendChild(v); document.body.style.overflow = "hidden";
     const bande = v.querySelector(".vz-bande");
@@ -122,6 +125,24 @@ window.CARNET = (() => {
     const fermer = () => { v.remove(); document.body.style.overflow = ""; window.removeEventListener("popstate", fermer); };
     v.querySelector(".vz-fermer").onclick = () => history.back();
     history.pushState({ vz: 1 }, ""); window.addEventListener("popstate", fermer); // le bouton retour du téléphone ferme
+  }
+
+  // Météo actuelle de chaque lieu (un seul appel pour tous les lieux, gardée 15 min)
+  let meteoCache = { t: 0, d: {} };
+  async function meteoMaintenant(conteneur) {
+    const els = [...conteneur.querySelectorAll("[data-mnow]")]; if (!els.length) return;
+    const cles = [...new Set(els.map((e) => e.dataset.mnow))];
+    const manque = Date.now() - meteoCache.t > 900000 ? cles : cles.filter((c) => !meteoCache.d[c]);
+    if (manque.length) {
+      try {
+        const [la, lo] = [manque.map((c) => c.split(",")[0]).join(","), manque.map((c) => c.split(",")[1]).join(",")];
+        const r = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${la}&longitude=${lo}&current=temperature_2m,weather_code`);
+        const d = await r.json(); const liste = Array.isArray(d) ? d : [d];
+        if (Date.now() - meteoCache.t > 900000) meteoCache = { t: Date.now(), d: {} };
+        liste.forEach((x, i) => { if (x && x.current) meteoCache.d[manque[i]] = { m: meteoDepuisWmo(x.current.weather_code), t: Math.round(x.current.temperature_2m) }; });
+      } catch { return; }
+    }
+    els.forEach((el) => { const m = meteoCache.d[el.dataset.mnow]; if (!m) return; el.textContent = `${METEO[m.m][0]} ${METEO[m.m][1]} · ${m.t} °C`; el.hidden = false; });
   }
 
   function alerteDouce(el, msg) {
