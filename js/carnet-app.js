@@ -558,5 +558,5 @@ window.CARNET_APP = (() => {
     rendre();
   }
 
-  return { page, synchroniser, editeur, brouillonsTout, enAttente: async () => (await attenteTout()).length };
+  return { page, synchroniser, editeur, brouillonsTout, chercherLieux, lieuDepuisGps, enAttente: async () => (await attenteTout()).length };
 })();

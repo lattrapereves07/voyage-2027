@@ -230,7 +230,7 @@
   function synchroPays() {
     const c = localStorage.getItem("carnet-code"); if (!c || _envoiPays || !navigator.onLine) return;
     const v = etat.ici, r = (x) => Math.round(x * 100) / 100;
-    const d = v && v.cc !== "FR" ? { pays: v.cc, ville: v.nom && v.nom !== (window.PAYS[v.cc] || {}).nom ? v.nom : null, lat: v.lat != null ? r(v.lat) : null, lon: v.lon != null ? r(v.lon) : null }
+    const d = v && v.cc ? { pays: v.cc, ville: v.nom && v.nom !== (window.PAYS[v.cc] || {}).nom ? v.nom : null, lat: v.lat != null ? r(v.lat) : null, lon: v.lon != null ? r(v.lon) : null }
       : { pays: null, ville: null, lat: null, lon: null };
     const cle = JSON.stringify(d);
     if (localStorage.getItem("ici-publie") === cle) return;
@@ -450,6 +450,8 @@
     const L = window.LIEUX, P = window.PAYS;
     let pays = (etat.ici || ici()).cc;
     feuille(`<h2>On est où ?</h2>
+      <form id="iciF" class="rangee"><input id="iciQ" placeholder="Ville, plage, quartier…" autocomplete="off" style="flex:1"><button class="btn mini">🔎</button></form>
+      <div id="iciRes"></div>
       <div class="chips" id="iciPays">${Object.entries(P).map(([k, v]) => `<button class="chip" data-p="${k}">${v.drapeau} ${esc(v.nom.split(" (")[0])}</button>`).join("")}</div>
       <div id="iciVilles"></div>
       <div class="rangee"><button class="btn" id="iciGps">📍 Me localiser</button><button class="btn sec" id="iciAuto">Selon nos étapes</button></div>`, (o) => {
@@ -463,11 +465,21 @@
       villes();
       const fixer = (v) => { etat.ici = v; etat.devise = null; sauver(); localStorage.removeItem(CLE_METEO); fermerFeuille(); rendre(); toast(`On est à ${v.nom} ${(P[v.cc] || {}).drapeau || ""}`); };
       $("#iciAuto", o).onclick = () => { etat.ici = null; etat.devise = null; sauver(); localStorage.removeItem(CLE_METEO); fermerFeuille(); rendre(); };
+      $("#iciF", o).onsubmit = async (ev) => {
+        ev.preventDefault(); const q = $("#iciQ", o).value.trim(); if (!q) return;
+        const z = $("#iciRes", o); z.innerHTML = `<p class="petit">…</p>`;
+        try {
+          const res = await window.CARNET_APP.chercherLieux(q);
+          z.innerHTML = res.length ? res.map((r, i) => `<button class="e-res" data-r="${i}"><b>${esc(r.ville)}</b><small>${esc(r.detail)}</small></button>`).join("") : `<p class="petit">Rien trouvé</p>`;
+          z.querySelectorAll("[data-r]").forEach((b) => b.onclick = () => { const r = res[+b.dataset.r]; fixer({ nom: r.ville, lat: r.lat, lon: r.lon, cc: r.pays }); });
+        } catch { z.innerHTML = `<p class="petit">Pas de réseau</p>`; }
+      };
       $("#iciGps", o).onclick = () => {
         if (!navigator.geolocation) return toast("Pas de GPS sur cet appareil");
         $("#iciGps", o).textContent = "📍 Recherche…";
         navigator.geolocation.getCurrentPosition((pos) => {
           const { latitude: la, longitude: lo } = pos.coords;
+          if (navigator.onLine) { window.CARNET_APP.lieuDepuisGps(la, lo).then((r) => fixer({ nom: r.ville, lat: la, lon: lo, cc: r.pays })).catch(() => toast("Position introuvable")); return; }
           const [nom, c] = Object.entries(L).filter(([, c]) => P[c[2]]).sort((a, b) => distKm([la, lo], a[1]) - distKm([la, lo], b[1]))[0];
           const d = distKm([la, lo], c);
           fixer({ nom: d < 25 ? nom : `Près de ${nom}`, lat: la, lon: lo, cc: c[2] });
@@ -984,7 +996,7 @@
   };
 
   // ---------- Hors ligne ----------
-  const VERSION = "0.20.0";
+  const VERSION = "0.21.0";
   const majReseau = () => { $("#horsLigne").hidden = navigator.onLine; };
   window.addEventListener("online", majReseau); window.addEventListener("offline", majReseau); majReseau();
   if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});

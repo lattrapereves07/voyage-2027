@@ -103,7 +103,7 @@
       const tz = (l && (l.tz || (meteoIci && meteoIci.tz) || (PAYS[l.pays] || [])[2])) || "Europe/Paris";
       const jour = Math.round((new Date(dateDans(tz)) - new Date(DEPART)) / 86400000) + 1;
       let h = jour < 1 ? `<div><b>✈️ Départ dans ${1 - jour} jour${jour < 0 ? "s" : ""}</b><small>le 27 décembre</small></div>` : `<div><b>📖 Jour ${jour}</b><small>du voyage</small></div>`;
-      if (l && jour >= 1) {
+      if (l) {
         const M = meteoIci && CARNET.METEO[meteoIci.m];
         const heure = new Date().toLocaleTimeString("fr-FR", { timeZone: tz, hour: "2-digit", minute: "2-digit" });
         h += `<div><b>${M ? `${M[0]} ${meteoIci.t} °C · ` : ""}🕐 ${heure}</b><small>${l.ville ? CARNET.esc(l.ville) + ", " : ""}${nomPays(l.pays)} ${CARNET.DRAPEAUX(l.pays)}</small></div>`;
