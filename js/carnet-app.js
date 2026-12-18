@@ -233,7 +233,7 @@ window.CARNET_APP = (() => {
   }
 
   // ---------- Éditeur de page ----------
-  const HUMEURS = ["d:content", "d:rigole", "d:emerveille", "d:calin", "d:miam", "d:dodo", "d:surpris", "d:cool", "d:timide", "d:fier", "d:triste", "d:grognon", "d:malade", "d:tortue", "d:vague", "d:glace"];
+  const QUI = { papa: "Louis", maman: "Mathilde", isao: "Isao" };
 
   // ---------- Lieu réel + météo du moment ----------
   // Recherche d'un vrai endroit (OpenStreetMap). On ne garde que ville, pays et une position arrondie (~1 km).
@@ -261,6 +261,7 @@ window.CARNET_APP = (() => {
     const idBrouillon = br ? br.id : uid();
     const e = br ? { ...br.e, occupe: 0, fichiers: br.e.fichiers.map((f) => ({ ...f, apercu: URL.createObjectURL(f.vignetteBlob || f.blob) })), voix: br.e.voix ? { blob: br.e.voix.blob, apercu: URL.createObjectURL(br.e.voix.blob) } : null }
       : { auteur: auteurDefaut(), titre: "", jour: aujISO(), lieu: "", texte: "", isao: [], gommettes: null, fichiers: [], voix: null, occupe: 0, place: null, meteo: null, temp: null, tz: null };
+    e.isao = (e.isao || []).filter((h) => h.startsWith("h:"));
     if (!br) { const ic = A().ici && A().ici(); if (ic && !ic.avant && ic.lat != null) e.place = { ville: ic.nom, pays: ic.cc, lat: ic.lat, lon: ic.lon }; }
     const o = document.createElement("div");
     o.className = "atelier"; o.style.overflowY = "auto"; o.style.display = "block";
@@ -290,9 +291,12 @@ window.CARNET_APP = (() => {
           <div class="rangee"><label class="btn sec">📷 Photo<input type="file" id="eCam" accept="image/*" capture="environment" hidden></label><label class="btn sec">🎥 Vidéo<input type="file" id="eCamV" accept="video/*" capture="environment" hidden></label><label class="btn sec">+ Galerie<input type="file" id="eF" accept="image/*,video/*" multiple hidden></label></div>
         </section>
 
+        <section class="bloc"><h3>Humeurs</h3>
+          ${Object.keys(QUI).map((q) => `<div class="hum-ligne">${Object.keys(window.GOMMETTES.EMOTIONS).map((m) => { const h = `h:${q}:${m}`; return `<button data-hum="${h}" class="${e.isao.includes(h) ? "a" : ""}" aria-label="${QUI[q]} : ${esc(window.GOMMETTES.EMOTIONS[m].nom)}"><svg viewBox="-4 -4 108 108">${window.GOMMETTES.humeurSVG(h, m === "content")}</svg></button>`; }).join("")}</div>`).join("")}
+        </section>
+
         <section class="bloc" style="background:#eefaf7"><h3>Le coin d'Isao</h3>
-          <div class="humeurs">${HUMEURS.map((h) => `<button data-hum="${h}" class="${e.isao.includes(h) ? "a" : ""}" aria-label="${esc(window.GOMMETTES.dessins[h.slice(2)].nom)}">${window.GOMMETTES.mini(h)}</button>`).join("")}</div>
-          <div class="rangee" style="margin-top:.8rem">
+          <div class="rangee">
             <button class="son ${enreg ? "enreg" : ""}" id="eVoix">${enreg ? "⏹" : "🎙️"}</button>
             <span class="petit">${enreg ? "J'écoute Isao…" : e.voix ? "" : "Voix d'Isao"}</span>
             ${e.voix && !enreg ? `<audio src="${e.voix.apercu}" controls style="height:36px;max-width:55%"></audio><button class="lien-mini" id="eVoixSup">effacer</button>` : ""}
@@ -314,7 +318,8 @@ window.CARNET_APP = (() => {
       o.querySelectorAll("[data-aut]").forEach((b) => b.onclick = () => { garder(); e.auteur = b.dataset.aut; rendre(); });
       o.querySelectorAll("[data-hum]").forEach((b) => b.onclick = () => {
         garder(); const h = b.dataset.hum;
-        e.isao = e.isao.includes(h) ? e.isao.filter((x) => x !== h) : [...e.isao, h].slice(-3);
+        const q = h.split(":")[1];
+        e.isao = e.isao.includes(h) ? e.isao.filter((x) => x !== h) : [...e.isao.filter((x) => !x.startsWith(`h:${q}:`)), h];
         rendre();
       });
       const choisirPlace = async (pl) => {

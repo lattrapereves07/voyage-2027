@@ -124,3 +124,12 @@
   box-shadow: 0 0 0 2.5px #fff, 1px 4px 8px -2px rgba(58,42,16,.3); color: #10262e; font-size: .72rem; }
 .v-formes button svg { width: 56px; height: 56px; }
 .v-formes button.a { background: var(--grain, none), #fde9b0; box-shadow: 0 0 0 2.5px #fff, 0 0 0 5px #10262e; }
+
+/* Humeurs de chacun (sa vignette) */
+.pc-humeurs { display: flex; gap: .4rem; margin: .6rem 0 .2rem; }
+.pc-hum2 { width: 4.6rem; height: 4.6rem; }
+.pc-hum2 svg { width: 100%; height: 100%; display: block; filter: drop-shadow(2px 0 0 #fff) drop-shadow(-2px 0 0 #fff) drop-shadow(0 2px 0 #fff) drop-shadow(0 -2px 0 #fff) drop-shadow(1px 3px 3px rgba(58,42,16,.3)); }
+.hum-ligne { display: flex; gap: .45rem; overflow-x: auto; padding: .35rem .3rem .55rem; }
+.hum-ligne button { flex: none; width: 64px; height: 64px; border: 0; border-radius: 14px; padding: 2px; background: var(--grain, none), #fff; box-shadow: 0 0 0 2px #fff, 1px 3px 6px -2px rgba(58,42,16,.3); }
+.hum-ligne button svg { width: 100%; height: 100%; display: block; }
+.hum-ligne button.a { background: var(--grain, none), #fde9b0; box-shadow: 0 0 0 2.5px #fff, 0 0 0 5px #10262e; }

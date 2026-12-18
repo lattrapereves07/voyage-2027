@@ -48,6 +48,9 @@
       case "clin": return `<circle cx="${x - e}" cy="${y}" r="2.8" fill="${K.en}"/><path d="M${x + e - 4} ${y + 1} q4 -5 8 0" fill="none" stroke="${K.en}" stroke-width="2.4" stroke-linecap="round"/>`;
       case "fatigue": return R(2, (i) => { const cx = x + (i ? e : -e); return `<circle cx="${cx}" cy="${y + .8}" r="3" fill="${K.en}"/><path d="M${cx - 4.2} ${y + .6} a4.2 4.2 0 0 1 8.4 0z" fill="${fond}"/><path d="M${cx - 4.4} ${y + .6} h8.8" stroke="${K.en}" stroke-width="1.8" stroke-linecap="round"/>`; });
       case "etoiles": return etoileOeil(x - e, y) + etoileOeil(x + e, y);
+      case "rieurs": return `<path d="M${x - e - 4} ${y + 1.5} q4 -6 8 0 M${x + e - 4} ${y + 1.5} q4 -6 8 0" fill="none" stroke="${K.en}" stroke-width="2.4" stroke-linecap="round"/>`;
+      case "coeurs": return coeurOeil(x - e, y - 3) + coeurOeil(x + e, y - 3);
+      case "fache": return `<circle cx="${x - e}" cy="${y + 1}" r="2.6" fill="${K.en}"/><circle cx="${x + e}" cy="${y + 1}" r="2.6" fill="${K.en}"/><path d="M${x - e - 5} ${y - 6} l9 3 M${x + e + 5} ${y - 6} l-9 3" stroke="${K.en}" stroke-width="2.4" stroke-linecap="round"/>`;
       default: return `<circle cx="${x - e}" cy="${y}" r="2.8" fill="${K.en}"/><circle cx="${x + e}" cy="${y}" r="2.8" fill="${K.en}"/>`;
     }
   }
@@ -57,9 +60,14 @@
       case "langue": return `<path d="M${x - 8} ${y} q8 8 16 0z" fill="${K.bl}" stroke="${K.en}" stroke-width="2.2" stroke-linejoin="round"/><path d="M${x + 1} ${y + 3} h7 v5 a3.5 3.5 0 0 1 -7 0z" fill="${K.ro}" stroke="${K.en}" stroke-width="1.5"/>`;
       case "dents": return `<rect x="${x - 4.2}" y="${y + 1.6}" width="4.2" height="5.6" rx="1" fill="#fff" stroke="${K.en}" stroke-width="1.4"/><rect x="${x}" y="${y + 1.6}" width="4.2" height="5.6" rx="1" fill="#fff" stroke="${K.en}" stroke-width="1.4"/><path d="M${x - 8} ${y} q8 6 16 0" fill="none" stroke="${K.en}" stroke-width="2.4" stroke-linecap="round"/>`;
       case "oh": return `<ellipse cx="${x}" cy="${y + 3}" rx="4" ry="5" fill="${K.en}"/>`;
+      case "triste": return `<path d="M${x - 7} ${y + 5} q7 -7 14 0" fill="none" stroke="${K.en}" stroke-width="2.4" stroke-linecap="round"/>`;
+      case "ondule": return `<path d="M${x - 9} ${y + 3} q2.25 -3 4.5 0 q2.25 3 4.5 0 q2.25 -3 4.5 0 q2.25 3 4.5 0" fill="none" stroke="${K.en}" stroke-width="2.2" stroke-linecap="round"/>`;
       default: return `<path d="M${x - 8} ${y} q8 8 16 0z" fill="${K.bl}" stroke="${K.en}" stroke-width="2.2" stroke-linejoin="round"/>`;
     }
   }
+  const extras = (g, cx, ye, e) => (g.larme ? `<path d="M${cx - e - 2} ${ye + 5} q-3 6 0 8 q3 -2 0 -8z" fill="${K.ci}" stroke="${K.te}" stroke-width=".8"/>` : "")
+    + (g.zz ? `<text x="${cx + 18}" y="${ye - 14}" font-size="13" font-family="Fredoka,sans-serif" font-weight="700" fill="${K.te}">z</text><text x="${cx + 26}" y="${ye - 22}" font-size="9" font-family="Fredoka,sans-serif" font-weight="700" fill="${K.te}">z</text>` : "")
+    + (g.coeur ? `<path d="M${cx + 24} ${ye - 10} l-5 -5 a3 3 0 0 1 5 -4 a3 3 0 0 1 5 4z" fill="${K.ro}"/>` : "");
   const etiquette = (nom) => {
     if (!nom) return "";
     const w = nom.length * 7 + 12;
@@ -119,7 +127,7 @@
     const bouche = boucheF(cx, bo, g.bouche);
     const lun = lunettesF(g, cx, ye), acc = accF(g, cx, cy, r);
     return c(fond + corps + col + `<circle cx="${cx - r}" cy="${cy + 4}" r="4.5" fill="${pe}"/><circle cx="${cx + r}" cy="${cy + 4}" r="4.5" fill="${pe}"/><circle cx="${cx}" cy="${cy}" r="${r}" fill="${pe}"/>` + barbe + devant + acc)
-      + yeuxF(cx, ye, 8, g.yeux, pe) + joues(cx, ye + 6, 14) + bouche + lun + etiquette(nom);
+      + yeuxF(cx, ye, 8, g.yeux, pe) + joues(cx, ye + 6, 14) + bouche + lun + extras(g, cx, ye, 8) + etiquette(nom);
   }
   function corpsF(g, enf) {
     const corps = enf ? `<path d="M27 100 L32 74 Q50 67 68 74 L73 100z" fill="${g.haut}"/>` : `<path d="M20 100 L26 66 Q50 58 74 66 L80 100z" fill="${g.haut}"/>`;
@@ -147,10 +155,21 @@
     const ye = A.oeil ? A.oeil(cy, r) : cy + 1, e = A.ecart ? A.ecart(r) : 8, bo = cy + 11 + (A.bo || 0);
     const tete = A.tete ? A.tete(cx, cy, r, p) : `<circle cx="${cx}" cy="${cy}" r="${r}" fill="${p}"/>`;
     return c(corps + col + (A.f ? A.f(cx, cy, r, p) : "") + tete + (A.d ? A.d(cx, cy, r, p) : "") + accF(g, cx, cy, r))
-      + yeuxF(cx, ye, e, g.yeux, A.clairYeux ? "#6b4f3a" : p) + joues(cx, cy + 9, r * .72, 3.4) + (A.sansBouche ? "" : boucheF(cx, bo, g.bouche)) + lunettesF(g, cx, ye) + etiquette(nom);
+      + yeuxF(cx, ye, e, g.yeux, A.clairYeux ? "#6b4f3a" : p) + joues(cx, cy + 9, r * .72, 3.4) + (A.sansBouche ? "" : boucheF(cx, bo, g.bouche)) + lunettesF(g, cx, ye) + extras(g, cx, ye, e) + etiquette(nom);
   }
   const cfgAvatar = (k) => ({ ...AV.defauts[k], ...((window.AVATARS || {})[k] || {}) });
   const NOMS = { papa: "Louis", maman: "Mathilde", isao: "Isao" };
+  // Humeurs de chacun, avec sa propre vignette : clé « h:papa:rigole »
+  const EMOTIONS = {
+    content: { nom: "Content" }, rigole: { nom: "Rigole", yeux: "rieurs", bouche: "rire" }, emerveille: { nom: "Émerveillé", yeux: "etoiles", bouche: "oh" },
+    amoureux: { nom: "Plein d'amour", yeux: "coeurs", bouche: "sourire", coeur: 1 }, miam: { nom: "Miam", yeux: "rieurs", bouche: "langue" },
+    fatigue: { nom: "Fatigué", yeux: "fatigue", bouche: "oh", zz: 1 }, surpris: { nom: "Surpris", yeux: "gros", bouche: "oh" },
+    cool: { nom: "Cool", lunettes: "soleil", bouche: "sourire" }, fou: { nom: "Zinzin", yeux: "louche", bouche: "langue" },
+    triste: { nom: "Triste", yeux: "normaux", bouche: "triste", larme: 1 }, grognon: { nom: "Grognon", yeux: "fache", bouche: "triste" },
+    malade: { nom: "Pas bien", yeux: "fatigue", bouche: "ondule" }
+  };
+  const estHumeur = (h) => typeof h === "string" && /^h:(papa|maman|isao):[a-z]+$/.test(h) && !!EMOTIONS[h.split(":")[2]];
+  const humeurSVG = (h, avecNom = true) => { const [, qui, emo] = h.split(":"); const { nom, ...x } = EMOTIONS[emo]; return avatarSVG({ ...cfgAvatar(qui), ...x }, avecNom ? NOMS[qui] : ""); };
 
   const dessins = {
     // ---- Humeurs d'Isao (visages ronds)
@@ -238,7 +257,7 @@
       papier: { nom: "Papier", svg: '<rect width="300" height="200" fill="#fdf8ef"/>' }
     },
     // Onglets de la palette : [libellé (une gommette), liste]
-    avatar: avatarSVG, AV, cfgAvatar, NOMS, couleurAnimal: (e) => (ANIMAUX[e] || {}).pel,
+    avatar: avatarSVG, AV, cfgAvatar, NOMS, EMOTIONS, estHumeur, humeurSVG, couleurAnimal: (e) => (ANIMAUX[e] || {}).pel,
     palette: [
       ["d:soleil", ["d:soleil", "d:lune", "d:etoile", "d:nuage", "d:arcenciel", "d:palmier", "d:fleur", "d:arbre", "d:volcan", "d:ile", "d:vague", "d:coquillage"]],
       ["d:tortue", ["d:tortue", "d:poisson", "d:crabe", "d:dauphin", "d:pieuvre", "d:coq", "d:buffle", "d:chien", "d:chat", "d:papillon", "d:singe", "d:oiseau"]],
