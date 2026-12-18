@@ -22,16 +22,24 @@
   // ---- Vignettes composées par la famille (atelier « Nos vignettes »)
   const AV = {
     peau: ["#f6d7b8", "#f0c49a", "#d9a273", "#b07a4f", "#7a5034"],
-    cheveuxC: ["#2b1d18", "#5a3320", "#8a5a34", "#b8864f", "#e0b86a", "#c2552b", "#9a9590"],
+    cheveuxC: ["#2b1d18", "#5a3320", "#8a5a34", "#b8864f", "#e0b86a", "#c2552b", "#9a9590", "#f4f1ea", "#3a6fd8", "#f27ab0", "#4fbf7a", "#8e5bd0"],
     haut: ["#1d5f7a", "#86b39c", "#2a9d6f", "#e86a5c", "#f2547d", "#f2b632", "#e0a93a", "#b8b3aa", "#f4ead2", "#6b4226"],
-    cheveux: { court: "Court", frange: "Frange", degarni: "Dégarni", milong: "Mi-long", long: "Long", boucles: "Bouclés", queue: "Queue", chignon: "Chignon", rase: "Ras" },
-    barbe: { non: "Aucune", courte: "Courte", longue: "Longue", moustache: "Moustache" },
-    lunettes: { non: "Aucune", rondes: "Rondes", carrees: "Carrées", soleil: "Soleil" },
-    acc: { non: "Rien", chapeau: "Chapeau", casquette: "Casquette", fleur: "Fleur", bandeau: "Bandeau" },
-    espece: { humain: "Humain", singe: "Singe", chat: "Chat", grenouille: "Grenouille", cochon: "Cochon", ours: "Ours", lapin: "Lapin", canard: "Canard", paresseux: "Paresseux", lama: "Lama" },
+    cheveux: { court: "Court", frange: "Frange", meche: "Mèche", pics: "En pics", crete: "Crête", degarni: "Dégarni", chauve: "Chauve", milong: "Mi-long", long: "Long", boucles: "Bouclés", afro: "Afro",
+      queue: "Queue", couettes: "Couettes", tresses: "Tresses", chignon: "Chignon", rase: "Ras" },
+    barbe: { non: "Aucune", naissante: "3 jours", courte: "Courte", longue: "Longue", bouc: "Bouc", collier: "Collier", moustache: "Moustache", guidon: "Guidon" },
+    lunettes: { non: "Aucune", rondes: "Rondes", carrees: "Carrées", soleil: "Soleil", coeurs: "Cœurs", etoiles: "Étoiles", plongee: "Masque", monocle: "Monocle" },
+    acc: { non: "Rien", chapeau: "Chapeau", explorateur: "Explorateur", conique: "Chapeau pointu", casquette: "Casquette", helice: "Hélice", bonnet: "Bonnet", couronne: "Couronne",
+      pirate: "Pirate", fleur: "Fleur", noeud: "Nœud", bandeau: "Bandeau", antennes: "Antennes", licorne: "Licorne" },
+    sourcils: { non: "Aucun", fins: "Fins", epais: "Épais", mono: "Mono", hauts: "Étonnés" },
+    nez: { non: "Discret", point: "Petit", rond: "Rond", long: "Long", clown: "Clown" },
+    joues: { rose: "Roses", non: "Aucune", rousseur: "Rousseur", soleil: "Coup de soleil" },
+    motif: { uni: "Uni", rayures: "Rayures", pois: "Pois", fleurs: "Hawaï", etoiles: "Étoiles" },
+    cou: { non: "Rien", collier: "Collier de fleurs", noeud: "Nœud pap", echarpe: "Écharpe", appareil: "Appareil photo", sac: "Sac à dos" },
+    espece: { humain: "Humain", singe: "Singe", chat: "Chat", chien: "Chien", renard: "Renard", tigre: "Tigre", panda: "Panda", koala: "Koala", souris: "Souris", grenouille: "Grenouille",
+      cochon: "Cochon", ours: "Ours", lapin: "Lapin", canard: "Canard", pingouin: "Pingouin", paresseux: "Paresseux", lama: "Lama" },
     pelage: ["#e8962c", "#a0673a", "#6b4226", "#8c8a86", "#f4ead2", "#f7b2c0", "#7fb86e", "#2a9d6f", "#f2b632", "#7fc4d8", "#b39ddb", "#3b3f4a"],
-    yeux: { normaux: "Normaux", gros: "Gros", louche: "Louche", clin: "Clin d'œil", fatigue: "Fatigué", etoiles: "Étoiles" },
-    bouche: { sourire: "Sourire", rire: "Rire", langue: "Langue", dents: "Dents", oh: "Oh !" },
+    yeux: { normaux: "Normaux", gros: "Gros", louche: "Louche", clin: "Clin d'œil", fatigue: "Fatigué", etoiles: "Étoiles", rieurs: "Rieurs", coeurs: "Cœurs", cils: "Cils", petits: "Petits" },
+    bouche: { sourire: "Sourire", rire: "Rire", langue: "Langue", dents: "Dents", oh: "Oh !", moue: "Moue", bisou: "Bisou", dent: "Une dent", canines: "Vampire" },
     defauts: {
       papa: { peau: "#f0c49a", cheveux: "court", cc: "#8a5a34", barbe: "non", lunettes: "non", haut: "#1d5f7a", acc: "non", taille: "adulte" },
       maman: { peau: "#f0c49a", cheveux: "long", cc: "#5a3320", barbe: "non", lunettes: "non", haut: "#e86a5c", acc: "non", taille: "adulte" },
@@ -50,6 +58,8 @@
       case "etoiles": return etoileOeil(x - e, y) + etoileOeil(x + e, y);
       case "rieurs": return `<path d="M${x - e - 4} ${y + 1.5} q4 -6 8 0 M${x + e - 4} ${y + 1.5} q4 -6 8 0" fill="none" stroke="${K.en}" stroke-width="2.4" stroke-linecap="round"/>`;
       case "coeurs": return coeurOeil(x - e, y - 3) + coeurOeil(x + e, y - 3);
+      case "cils": return `<circle cx="${x - e}" cy="${y}" r="2.9" fill="${K.en}"/><circle cx="${x + e}" cy="${y}" r="2.9" fill="${K.en}"/><path d="M${x - e - 4} ${y - 3} l-2.5 -2.5 M${x - e - 1.5} ${y - 4} l-1 -3.2 M${x + e + 4} ${y - 3} l2.5 -2.5 M${x + e + 1.5} ${y - 4} l1 -3.2" stroke="${K.en}" stroke-width="1.6" stroke-linecap="round"/>`;
+      case "petits": return `<circle cx="${x - e}" cy="${y}" r="1.7" fill="${K.en}"/><circle cx="${x + e}" cy="${y}" r="1.7" fill="${K.en}"/>`;
       case "fache": return `<circle cx="${x - e}" cy="${y + 1}" r="2.6" fill="${K.en}"/><circle cx="${x + e}" cy="${y + 1}" r="2.6" fill="${K.en}"/><path d="M${x - e - 5} ${y - 6} l9 3 M${x + e + 5} ${y - 6} l-9 3" stroke="${K.en}" stroke-width="2.4" stroke-linecap="round"/>`;
       default: return `<circle cx="${x - e}" cy="${y}" r="2.8" fill="${K.en}"/><circle cx="${x + e}" cy="${y}" r="2.8" fill="${K.en}"/>`;
     }
@@ -61,6 +71,10 @@
       case "dents": return `<rect x="${x - 4.2}" y="${y + 1.6}" width="4.2" height="5.6" rx="1" fill="#fff" stroke="${K.en}" stroke-width="1.4"/><rect x="${x}" y="${y + 1.6}" width="4.2" height="5.6" rx="1" fill="#fff" stroke="${K.en}" stroke-width="1.4"/><path d="M${x - 8} ${y} q8 6 16 0" fill="none" stroke="${K.en}" stroke-width="2.4" stroke-linecap="round"/>`;
       case "oh": return `<ellipse cx="${x}" cy="${y + 3}" rx="4" ry="5" fill="${K.en}"/>`;
       case "triste": return `<path d="M${x - 7} ${y + 5} q7 -7 14 0" fill="none" stroke="${K.en}" stroke-width="2.4" stroke-linecap="round"/>`;
+      case "moue": return `<path d="M${x - 5} ${y + 3} h10" stroke="${K.en}" stroke-width="2.4" stroke-linecap="round"/><path d="M${x + 5} ${y + 3} q2 -1 2.5 -3" fill="none" stroke="${K.en}" stroke-width="2" stroke-linecap="round"/>`;
+      case "bisou": return `<path d="M${x - 1} ${y - 1} q5 1 2 3.4 q4 2 -1 4" fill="none" stroke="${K.en}" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/><path d="M${x + 10} ${y - 4} l-3 -3 a1.8 1.8 0 0 1 3 -2.4 a1.8 1.8 0 0 1 3 2.4z" fill="${K.ro}"/>`;
+      case "dent": return `<path d="M${x - 8} ${y} q8 8 16 0z" fill="${K.en}"/><rect x="${x - 4}" y="${y - .2}" width="4" height="3.6" rx=".8" fill="#fff"/>`;
+      case "canines": return `<path d="M${x - 9} ${y} q9 8 18 0z" fill="${K.en}"/><path d="M${x - 6} ${y + .4} l1.6 4 l1.6 -4z M${x + 3} ${y + .4} l1.6 4 l1.6 -4z" fill="#fff"/>`;
       case "ondule": return `<path d="M${x - 9} ${y + 3} q2.25 -3 4.5 0 q2.25 3 4.5 0 q2.25 -3 4.5 0 q2.25 3 4.5 0" fill="none" stroke="${K.en}" stroke-width="2.2" stroke-linecap="round"/>`;
       default: return `<path d="M${x - 8} ${y} q8 8 16 0z" fill="${K.bl}" stroke="${K.en}" stroke-width="2.2" stroke-linejoin="round"/>`;
     }
@@ -73,6 +87,56 @@
     const w = nom.length * 7 + 12;
     return `<g transform="rotate(-4 50 90)"><rect x="${50 - w / 2}" y="81" width="${w}" height="16" rx="5" fill="${K.bl}" stroke="rgba(16,38,46,.15)"/><text x="50" y="93.2" text-anchor="middle" font-size="12" font-family="Fredoka,sans-serif" font-weight="700" fill="${K.en}">${nom}</text></g>`;
   };
+  // Sourcils, joues, nez, motif du haut, objets au cou
+  function sourcilsF(g, cx, ye, e, col) {
+    const y = ye - 7.5;
+    switch (g.sourcils) {
+      case "fins": return `<path d="M${cx - e - 4} ${y + 1} q4 -3 8 0 M${cx + e - 4} ${y + 1} q4 -3 8 0" fill="none" stroke="${col}" stroke-width="1.8" stroke-linecap="round"/>`;
+      case "epais": return `<path d="M${cx - e - 5} ${y + 1} q5 -3.5 10 -.5 M${cx + e - 5} ${y + .5} q5 -3 10 .5" fill="none" stroke="${col}" stroke-width="4.2" stroke-linecap="round"/>`;
+      case "mono": return `<path d="M${cx - e - 6} ${y + 1} q${e + 6} -5 ${2 * e + 12} 0" fill="none" stroke="${col}" stroke-width="4.2" stroke-linecap="round"/>`;
+      case "hauts": return `<path d="M${cx - e - 4} ${y - 3} q4 -4 8 0 M${cx + e - 4} ${y - 3} q4 -4 8 0" fill="none" stroke="${col}" stroke-width="2.2" stroke-linecap="round"/>`;
+      default: return "";
+    }
+  }
+  function jouesF(g, cx, y, e, r = 3.6) {
+    if (g.joues === "non") return "";
+    if (g.joues === "rousseur") return joues(cx, y, e, r * .8) + R0(6, (i) => `<circle cx="${cx + (i < 3 ? -e : e) + [-3, 0, 3][i % 3]}" cy="${y - 2 + (i % 3 === 1 ? -1.6 : 0)}" r=".9" fill="#a0673a"/>`);
+    if (g.joues === "soleil") return `<path d="M${cx - e - 4} ${y - 1} Q${cx} ${y - 6} ${cx + e + 4} ${y - 1}" stroke="${K.co}" stroke-width="5.5" stroke-linecap="round" fill="none" opacity=".55"/>` + joues(cx, y, e, r * 1.2);
+    return joues(cx, y, e, r);
+  }
+  function nezF(g, cx, y, pe) {
+    switch (g.nez) {
+      case "point": return `<circle cx="${cx}" cy="${y}" r="1.6" fill="${K.en}" opacity=".55"/>`;
+      case "rond": return `<circle cx="${cx}" cy="${y}" r="3.4" fill="${pe}" stroke="rgba(0,0,0,.18)" stroke-width="1.3"/>`;
+      case "long": return `<path d="M${cx - 1} ${y - 6} q8 6 1 8" fill="${pe}" stroke="rgba(0,0,0,.25)" stroke-width="1.3" stroke-linecap="round"/>`;
+      case "clown": return `<circle cx="${cx}" cy="${y}" r="4.6" fill="#e33b3b"/><circle cx="${cx - 1.5}" cy="${y - 1.6}" r="1.3" fill="#fff" opacity=".8"/>`;
+      default: return "";
+    }
+  }
+  let nClip = 0;
+  function motifF(g, enf) {
+    if (!g.motif || g.motif === "uni") return "";
+    const id = "hc" + (++nClip) + Math.random().toString(36).slice(2, 6);
+    const forme = enf ? "M27 100 L32 74 Q50 67 68 74 L73 100z" : "M20 100 L26 66 Q50 58 74 66 L80 100z";
+    let m = "";
+    if (g.motif === "rayures") m = R0(8, (i) => `<rect x="10" y="${60 + i * 6}" width="80" height="3" fill="#fff" opacity=".55"/>`);
+    if (g.motif === "pois") m = R0(18, (i) => `<circle cx="${20 + (i % 6) * 12 + (Math.floor(i / 6) % 2) * 6}" cy="${66 + Math.floor(i / 6) * 11}" r="2.6" fill="#fff" opacity=".7"/>`);
+    if (g.motif === "fleurs") m = R0(6, (i) => { const x = 26 + (i % 3) * 22 + (i > 2 ? 10 : 0), y = i > 2 ? 90 : 76; return R0(5, (j) => `<circle cx="${x + Math.cos(j * 1.256) * 3.6}" cy="${y + Math.sin(j * 1.256) * 3.6}" r="2.8" fill="${i % 2 ? K.ro : K.mo}"/>`) + `<circle cx="${x}" cy="${y}" r="1.8" fill="#fff"/>`; });
+    if (g.motif === "etoiles") m = R0(7, (i) => { const x = 26 + (i % 4) * 16 + (i > 3 ? 8 : 0), y = i > 3 ? 92 : 78; return `<path d="M${x} ${y - 4} l1.2 2.6 l2.8 .4 l-2 2 l.5 2.8 l-2.5 -1.3 l-2.5 1.3 l.5 -2.8 l-2 -2 l2.8 -.4z" fill="${K.mo}"/>`; });
+    return `<clipPath id="${id}"><path d="${forme}"/></clipPath><g clip-path="url(#${id})">${m}</g>`;
+  }
+  function couF(g, enf) {
+    const y = enf ? 72 : 64, l = enf ? 13 : 17;
+    switch (g.cou) {
+      case "collier": return R0(9, (i) => { const a = Math.PI * (.1 + i * .1); return `<circle cx="${50 - Math.cos(a) * l}" cy="${y - 2 + Math.sin(a) * 9}" r="3.6" fill="${[K.ro, K.mo, K.co][i % 3]}"/>`; });
+      case "noeud": return `<path d="M50 ${y + 2} l-8 -5 v10z M50 ${y + 2} l8 -5 v10z" fill="${K.co}"/><circle cx="50" cy="${y + 2}" r="2.6" fill="${K.or}"/>`;
+      case "echarpe": return `<path d="M${50 - l} ${y - 2} q${l} 8 ${2 * l} 0 l0 6 q-${l} 8 -${2 * l} 0z" fill="${K.ro}"/><rect x="${50 + l - 9}" y="${y + 2}" width="7" height="${enf ? 16 : 20}" rx="2" fill="${K.ro}" transform="rotate(-8 ${50 + l - 5} ${y + 2})"/>`;
+      case "appareil": return `<path d="M${50 - l + 2} ${y - 3} L44 ${y + 12} M${50 + l - 2} ${y - 3} L56 ${y + 12}" stroke="${K.en}" stroke-width="1.6" fill="none"/><rect x="40" y="${y + 10}" width="20" height="13" rx="3" fill="#3b3f4a"/><circle cx="50" cy="${y + 16.5}" r="4.3" fill="#7fc4d8" stroke="#fff" stroke-width="1.6"/><rect x="42" y="${y + 8}" width="5" height="3" rx="1" fill="#3b3f4a"/>`;
+      case "sac": return `<path d="M${50 - l + 3} ${y - 2} q-2 14 1 ${enf ? 28 : 36} M${50 + l - 3} ${y - 2} q2 14 -1 ${enf ? 28 : 36}" stroke="${K.oc}" stroke-width="5" fill="none" stroke-linecap="round"/>`;
+      default: return "";
+    }
+  }
+
   // Animaux : oreilles derrière la tête (f), museau / taches devant (d), réglages des yeux et de la bouche
   const CLAIR = "#f6e3c4";
   const ANIMAUX = {
@@ -92,6 +156,19 @@
       d: (cx, cy) => `<path d="M${cx - 2.5} ${cy + 7} h5 l-2.5 2.6z" fill="${K.ro}"/>`, bo: 2 },
     canard: { pel: "#f2b632", f: (cx, cy, r, p) => `<path d="M${cx - 2} ${cy - r + 2} q-4 -12 4 -12 q-6 4 0 12z M${cx + 2} ${cy - r + 2} q6 -10 12 -6 q-8 0 -10 6z" fill="${p}"/>`,
       d: (cx, cy) => `<path d="M${cx - 11} ${cy + 9} q11 -7 22 0 q-11 9 -22 0z" fill="${K.or}"/><path d="M${cx - 10} ${cy + 9.2} q10 2 20 0" stroke="rgba(0,0,0,.25)" stroke-width="1.4" fill="none"/>`, sansBouche: true },
+    chien: { pel: "#c98a5a", f: (cx, cy, r) => `<ellipse cx="${cx - r * .95}" cy="${cy + 2}" rx="${r * .32}" ry="${r * .7}" fill="#8a5a34" transform="rotate(18 ${cx - r * .95} ${cy + 2})"/><ellipse cx="${cx + r * .95}" cy="${cy + 2}" rx="${r * .32}" ry="${r * .7}" fill="#8a5a34" transform="rotate(-18 ${cx + r * .95} ${cy + 2})"/>`,
+      d: (cx, cy, r) => `<ellipse cx="${cx}" cy="${cy + r * .5}" rx="${r * .52}" ry="${r * .38}" fill="${CLAIR}"/><ellipse cx="${cx}" cy="${cy + 6}" rx="4" ry="3" fill="${K.en}"/><circle cx="${cx + 8}" cy="${cy - 6}" r="5" fill="#8a5a34" opacity=".6"/>`, bo: 3 },
+    renard: { pel: "#e8642c", f: (cx, cy, r, p) => `<path d="M${cx - r * .95} ${cy - r * .1} L${cx - r * .75} ${cy - r * 1.6} L${cx - r * .1} ${cy - r * .9}z M${cx + r * .95} ${cy - r * .1} L${cx + r * .75} ${cy - r * 1.6} L${cx + r * .1} ${cy - r * .9}z" fill="${p}"/><path d="M${cx - r * .8} ${cy - r * 1.2} L${cx - r * .75} ${cy - r * 1.6} L${cx - r * .55} ${cy - r * 1.3}z M${cx + r * .8} ${cy - r * 1.2} L${cx + r * .75} ${cy - r * 1.6} L${cx + r * .55} ${cy - r * 1.3}z" fill="${K.en}"/>`,
+      d: (cx, cy, r) => `<path d="M${cx - r} ${cy + 1} Q${cx - r * .4} ${cy - 2} ${cx} ${cy + 6} Q${cx + r * .4} ${cy - 2} ${cx + r} ${cy + 1} Q${cx + r * .7} ${cy + r} ${cx} ${cy + r} Q${cx - r * .7} ${cy + r} ${cx - r} ${cy + 1}z" fill="#fffdf7"/><ellipse cx="${cx}" cy="${cy + 6}" rx="3.2" ry="2.4" fill="${K.en}"/>`, bo: 3 },
+    tigre: { pel: "#e8962c", f: (cx, cy, r, p) => `<circle cx="${cx - r * .78}" cy="${cy - r * .72}" r="${r * .3}" fill="${p}"/><circle cx="${cx + r * .78}" cy="${cy - r * .72}" r="${r * .3}" fill="${p}"/><circle cx="${cx - r * .78}" cy="${cy - r * .72}" r="${r * .15}" fill="${K.en}"/><circle cx="${cx + r * .78}" cy="${cy - r * .72}" r="${r * .15}" fill="${K.en}"/>`,
+      d: (cx, cy, r) => `<path d="M${cx - 4} ${cy - r + 1} l1 7 M${cx} ${cy - r} l0 8 M${cx + 4} ${cy - r + 1} l-1 7 M${cx - r + 1} ${cy - 2} l7 2 M${cx - r + 2} ${cy + 5} l6 0 M${cx + r - 1} ${cy - 2} l-7 2 M${cx + r - 2} ${cy + 5} l-6 0" stroke="${K.en}" stroke-width="2.4" stroke-linecap="round"/><ellipse cx="${cx}" cy="${cy + r * .5}" rx="${r * .45}" ry="${r * .32}" fill="#fffdf7"/><path d="M${cx - 3} ${cy + 6} h6 l-3 3z" fill="${K.ro}"/>`, bo: 2 },
+    panda: { pel: "#f4f1ea", f: (cx, cy, r) => `<circle cx="${cx - r * .78}" cy="${cy - r * .74}" r="${r * .34}" fill="#3b3f4a"/><circle cx="${cx + r * .78}" cy="${cy - r * .74}" r="${r * .34}" fill="#3b3f4a"/>`,
+      d: (cx, cy) => `<ellipse cx="${cx - 8}" cy="${cy + 1.5}" rx="6.5" ry="5" fill="#3b3f4a" transform="rotate(-25 ${cx - 8} ${cy + 1.5})"/><ellipse cx="${cx + 8}" cy="${cy + 1.5}" rx="6.5" ry="5" fill="#3b3f4a" transform="rotate(25 ${cx + 8} ${cy + 1.5})"/><circle cx="${cx - 8}" cy="${cy + 1}" r="3.8" fill="#fff"/><circle cx="${cx + 8}" cy="${cy + 1}" r="3.8" fill="#fff"/><ellipse cx="${cx}" cy="${cy + 8}" rx="3.2" ry="2.3" fill="${K.en}"/>`, bo: 3 },
+    koala: { pel: "#9a9590", f: (cx, cy, r, p) => `<circle cx="${cx - r * .95}" cy="${cy - r * .45}" r="${r * .5}" fill="${p}"/><circle cx="${cx + r * .95}" cy="${cy - r * .45}" r="${r * .5}" fill="${p}"/><circle cx="${cx - r * .95}" cy="${cy - r * .45}" r="${r * .3}" fill="#f4ead2"/><circle cx="${cx + r * .95}" cy="${cy - r * .45}" r="${r * .3}" fill="#f4ead2"/>`,
+      d: (cx, cy) => `<ellipse cx="${cx}" cy="${cy + 6}" rx="5" ry="6.5" fill="#3b3f4a"/>`, bo: 5 },
+    souris: { pel: "#b8b3aa", f: (cx, cy, r, p) => `<circle cx="${cx - r * .85}" cy="${cy - r * .8}" r="${r * .55}" fill="${p}"/><circle cx="${cx + r * .85}" cy="${cy - r * .8}" r="${r * .55}" fill="${p}"/><circle cx="${cx - r * .85}" cy="${cy - r * .8}" r="${r * .36}" fill="${K.ro}" opacity=".6"/><circle cx="${cx + r * .85}" cy="${cy - r * .8}" r="${r * .36}" fill="${K.ro}" opacity=".6"/>`,
+      d: (cx, cy) => `<circle cx="${cx}" cy="${cy + 7}" r="2.6" fill="${K.ro}"/><path d="M${cx - 6} ${cy + 8} l-12 -3 M${cx - 6} ${cy + 10} l-12 2 M${cx + 6} ${cy + 8} l12 -3 M${cx + 6} ${cy + 10} l12 2" stroke="${K.en}" stroke-width="1.2" stroke-linecap="round"/>`, bo: 2 },
+    pingouin: { pel: "#3b3f4a", d: (cx, cy, r) => `<path d="M${cx} ${cy - r * .35} Q${cx - r * .5} ${cy - r * .75} ${cx - r * .82} ${cy - r * .1} Q${cx - r * .9} ${cy + r * .8} ${cx} ${cy + r * .92} Q${cx + r * .9} ${cy + r * .8} ${cx + r * .82} ${cy - r * .1} Q${cx + r * .5} ${cy - r * .75} ${cx} ${cy - r * .35}z" fill="#fffdf7"/><path d="M${cx - 6} ${cy + 7} q6 -4 12 0 q-6 6 -12 0z" fill="${K.oc}"/>`, sansBouche: true },
     paresseux: { pel: "#b59a7a", d: (cx, cy, r) => `<ellipse cx="${cx}" cy="${cy + 3}" rx="${r * .86}" ry="${r * .72}" fill="${CLAIR}"/><ellipse cx="${cx - 8}" cy="${cy + 3}" rx="6.5" ry="4.6" fill="#6b4f3a" transform="rotate(-18 ${cx - 8} ${cy + 3})"/><ellipse cx="${cx + 8}" cy="${cy + 3}" rx="6.5" ry="4.6" fill="#6b4f3a" transform="rotate(18 ${cx + 8} ${cy + 3})"/><ellipse cx="${cx}" cy="${cy + 8}" rx="3" ry="2.2" fill="${K.en}"/>`, clairYeux: true, bo: 3 },
     lama: { pel: "#f4ead2", f: (cx, cy, r, p) => `<path d="M${cx - r * .7} ${cy - r * .5} q-6 -16 2 -20 q4 10 4 18z M${cx + r * .7} ${cy - r * .5} q6 -16 -2 -20 q-4 10 -4 18z" fill="${p}" stroke="rgba(0,0,0,.12)"/>`,
       d: (cx, cy, r, p) => R(5, (i) => `<circle cx="${cx - 10 + i * 5}" cy="${cy - r * .85 - (i % 2) * 3}" r="6" fill="#fffdf7"/>`) + `<ellipse cx="${cx}" cy="${cy + r * .5}" rx="${r * .5}" ry="${r * .36}" fill="#fffdf7"/><path d="M${cx - 3} ${cy + 7} q3 2 6 0" stroke="${K.en}" stroke-width="1.6" fill="none"/>`, bo: 4 }
@@ -116,6 +193,13 @@
       }
       case "queue": fond = `<path d="M${cx + r - 4} ${cy - r * .5} q${r * .9} 4 ${r * .5} ${r + 8} q-6 -10 -10 -${r * .6}z" fill="${cc}"/>`; devant = calotte(.55); break;
       case "chignon": fond = `<circle cx="${cx}" cy="${cy - r - 4}" r="10" fill="${cc}"/>`; devant = calotte(.55); break;
+      case "chauve": devant = `<ellipse cx="${cx - r * .35}" cy="${cy - r * .6}" rx="4" ry="2.4" fill="#fff" opacity=".45" transform="rotate(-25 ${cx - r * .35} ${cy - r * .6})"/>`; break;
+      case "meche": devant = calotte(.5) + `<path d="M${cx - r - 1} ${cy - 2} Q${cx - r * .6} ${cy - r * 1.25} ${cx + r * .9} ${cy - r * .7} Q${cx + r * .1} ${cy - r * .55} ${cx - r * .55} ${cy + 1}z" fill="${cc}"/>`; break;
+      case "pics": devant = calotte(.6) + R0(7, (i) => { const a = Math.PI * (1.1 + i * .133); const x = cx + Math.cos(a) * r, y = cy + Math.sin(a) * r; const xa = cx + Math.cos(a) * (r + 11), ya = cy + Math.sin(a) * (r + 11); const d = .2; return `<path d="M${cx + Math.cos(a - d) * (r - 2)} ${cy + Math.sin(a - d) * (r - 2)} L${xa} ${ya} L${cx + Math.cos(a + d) * (r - 2)} ${cy + Math.sin(a + d) * (r - 2)}z" fill="${cc}"/>`; }); break;
+      case "crete": devant = `<path d="M${cx - r} ${cy} A${r} ${r} 0 0 1 ${cx + r} ${cy} Q${cx} ${cy - r * .6} ${cx - r} ${cy}z" fill="${cc}" opacity=".3"/><path d="M${cx - 5} ${cy - r + 4} L${cx - 9} ${cy - r - 9} L${cx - 3} ${cy - r - 3} L${cx} ${cy - r - 15} L${cx + 3} ${cy - r - 3} L${cx + 9} ${cy - r - 9} L${cx + 5} ${cy - r + 4}z" fill="${cc}"/>`; break;
+      case "afro": fond = `<circle cx="${cx}" cy="${cy - 4}" r="${r + 12}" fill="${cc}"/>`; devant = R0(6, (i) => `<circle cx="${cx - r * .8 + i * r * .32}" cy="${cy - r * .6 - (i % 2) * 3}" r="7" fill="${cc}"/>`); break;
+      case "couettes": fond = `<circle cx="${cx - r - 7}" cy="${cy - 4}" r="8.5" fill="${cc}"/><circle cx="${cx + r + 7}" cy="${cy - 4}" r="8.5" fill="${cc}"/><circle cx="${cx - r - 1}" cy="${cy - 2}" r="2.6" fill="${K.ro}"/><circle cx="${cx + r + 1}" cy="${cy - 2}" r="2.6" fill="${K.ro}"/>`; devant = calotte(.5); break;
+      case "tresses": fond = R0(8, (i) => `<circle cx="${cx + (i < 4 ? -r - 2 : r + 2)}" cy="${cy + 2 + (i % 4) * 7}" r="4.6" fill="${cc}"/>`) + `<circle cx="${cx - r - 2}" cy="${cy + 30}" r="2.4" fill="${K.ro}"/><circle cx="${cx + r + 2}" cy="${cy + 30}" r="2.4" fill="${K.ro}"/>`; devant = calotte(.5); break;
       case "rase": devant = `<path d="M${cx - r} ${cy} A${r} ${r} 0 0 1 ${cx + r} ${cy} Q${cx} ${cy - r * .6} ${cx - r} ${cy}z" fill="${cc}" opacity=".45"/>`; break;
     }
     const { corps, col } = corpsF(g, enf);
@@ -123,14 +207,18 @@
     let barbe = "";
     if (g.barbe === "courte") barbe = `<path d="M${cx - r + 1} ${cy + 2} Q${cx - r + 3} ${cy + r + 2} ${cx} ${cy + r + 2} Q${cx + r - 3} ${cy + r + 2} ${cx + r - 1} ${cy + 2} Q${cx + r * .55} ${cy + r * .62} ${cx} ${cy + r * .62} Q${cx - r * .55} ${cy + r * .62} ${cx - r + 1} ${cy + 2}z" fill="${g.cc}" opacity=".6"/>`;
     if (g.barbe === "longue") barbe = `<path d="M${cx - r + 1} ${cy + 2} Q${cx - r + 2} ${cy + r + 14} ${cx} ${cy + r + 16} Q${cx + r - 2} ${cy + r + 14} ${cx + r - 1} ${cy + 2} Q${cx + r * .55} ${cy + r * .62} ${cx} ${cy + r * .6} Q${cx - r * .55} ${cy + r * .62} ${cx - r + 1} ${cy + 2}z" fill="${g.cc}"/>`;
+    if (g.barbe === "naissante") barbe = `<path d="M${cx - r + 1} ${cy + 2} Q${cx - r + 3} ${cy + r + 2} ${cx} ${cy + r + 2} Q${cx + r - 3} ${cy + r + 2} ${cx + r - 1} ${cy + 2} Q${cx + r * .55} ${cy + r * .62} ${cx} ${cy + r * .62} Q${cx - r * .55} ${cy + r * .62} ${cx - r + 1} ${cy + 2}z" fill="${g.cc}" opacity=".25"/>`;
+    if (g.barbe === "bouc") barbe = `<path d="M${cx - 5} ${bo + 5} q5 12 10 0 q-5 2 -10 0z" fill="${g.cc}"/>`;
+    if (g.barbe === "collier") barbe = `<path d="M${cx - r + .5} ${cy + 1} Q${cx - r + 3} ${cy + r + 2} ${cx} ${cy + r + 2} Q${cx + r - 3} ${cy + r + 2} ${cx + r - .5} ${cy + 1} Q${cx + r - 6} ${cy + r - 3} ${cx} ${cy + r - 3} Q${cx - r + 6} ${cy + r - 3} ${cx - r + .5} ${cy + 1}z" fill="${g.cc}"/>`;
+    if (g.barbe === "guidon") barbe = `<path d="M${cx} ${bo - 3} q-8 -3 -12 1 q-3 -1 -4 -5 q-1 6 4 7 q6 0 12 -1 q6 1 12 1 q5 -1 4 -7 q-1 4 -4 5 q-4 -4 -12 -1z" fill="${g.cc}"/>`;
     if (g.barbe === "moustache") barbe = `<path d="M${cx} ${bo - 3} q-7 -3 -11 2 q6 1 11 -1 q5 2 11 1 q-4 -5 -11 -2z" fill="${g.cc}"/>`;
     const bouche = boucheF(cx, bo, g.bouche);
     const lun = lunettesF(g, cx, ye), acc = accF(g, cx, cy, r);
-    return c(fond + corps + col + `<circle cx="${cx - r}" cy="${cy + 4}" r="4.5" fill="${pe}"/><circle cx="${cx + r}" cy="${cy + 4}" r="4.5" fill="${pe}"/><circle cx="${cx}" cy="${cy}" r="${r}" fill="${pe}"/>` + barbe + devant + acc)
-      + yeuxF(cx, ye, 8, g.yeux, pe) + joues(cx, ye + 6, 14) + bouche + lun + extras(g, cx, ye, 8) + etiquette(nom);
+    return c(fond + corps + col + couF(g, enf) + `<circle cx="${cx - r}" cy="${cy + 4}" r="4.5" fill="${pe}"/><circle cx="${cx + r}" cy="${cy + 4}" r="4.5" fill="${pe}"/><circle cx="${cx}" cy="${cy}" r="${r}" fill="${pe}"/>` + barbe + devant + acc)
+      + yeuxF(cx, ye, 8, g.yeux, pe) + sourcilsF(g, cx, ye, 8, g.cheveux === "chauve" ? "#5a3320" : cc) + jouesF(g, cx, ye + 6, 14) + nezF(g, cx, cy + 7.5, pe) + bouche + lun + extras(g, cx, ye, 8) + etiquette(nom);
   }
   function corpsF(g, enf) {
-    const corps = enf ? `<path d="M27 100 L32 74 Q50 67 68 74 L73 100z" fill="${g.haut}"/>` : `<path d="M20 100 L26 66 Q50 58 74 66 L80 100z" fill="${g.haut}"/>`;
+    const corps = (enf ? `<path d="M27 100 L32 74 Q50 67 68 74 L73 100z" fill="${g.haut}"/>` : `<path d="M20 100 L26 66 Q50 58 74 66 L80 100z" fill="${g.haut}"/>`) + motifF(g, enf);
     const col = enf ? `<path d="M43 71 q7 4 14 0" stroke="rgba(0,0,0,.18)" stroke-width="3" fill="none"/>` : `<path d="M41 63 q9 6 18 0" stroke="rgba(0,0,0,.18)" stroke-width="3" fill="none"/>`;
     return { corps, col };
   }
@@ -139,6 +227,10 @@
     if (g.lunettes === "rondes") lun = `<g fill="none" stroke="${K.en}" stroke-width="2"><circle cx="${cx - 8}" cy="${ye}" r="6"/><circle cx="${cx + 8}" cy="${ye}" r="6"/><path d="M${cx - 2} ${ye} h4"/></g>`;
     if (g.lunettes === "carrees") lun = `<g fill="none" stroke="${K.en}" stroke-width="2"><rect x="${cx - 15}" y="${ye - 5}" width="12" height="10" rx="2"/><rect x="${cx + 3}" y="${ye - 5}" width="12" height="10" rx="2"/><path d="M${cx - 3} ${ye} h6"/></g>`;
     if (g.lunettes === "soleil") lun = `<g fill="${K.en}"><rect x="${cx - 16}" y="${ye - 5}" width="13" height="10" rx="4"/><rect x="${cx + 3}" y="${ye - 5}" width="13" height="10" rx="4"/><path d="M${cx - 3} ${ye - 2} h6 v2 h-6z"/></g>`;
+    if (g.lunettes === "coeurs") lun = `<g fill="${K.ro}" stroke="${K.en}" stroke-width="1.4" opacity=".92">${[-8, 8].map((d) => `<path d="M${cx + d} ${ye + 6} l-7 -7 a3.8 3.8 0 0 1 7 -5 a3.8 3.8 0 0 1 7 5z"/>`).join("")}</g><path d="M${cx - 1} ${ye - 2} h2" stroke="${K.en}" stroke-width="2"/>`;
+    if (g.lunettes === "etoiles") lun = `<g fill="${K.mo}" stroke="${K.en}" stroke-width="1.4" opacity=".95">${[-8, 8].map((d) => `<path d="M${cx + d} ${ye - 8} l2.4 5 l5.4 .7 l-4 3.8 l1 5.4 l-4.8 -2.6 l-4.8 2.6 l1 -5.4 l-4 -3.8 l5.4 -.7z"/>`).join("")}</g>`;
+    if (g.lunettes === "plongee") lun = `<path d="M${cx - 22} ${ye - 1} h44" stroke="${K.ro}" stroke-width="3.5"/><rect x="${cx - 17}" y="${ye - 7}" width="34" height="14" rx="6" fill="#7fc4d8" fill-opacity=".55" stroke="${K.te}" stroke-width="2.4"/><path d="M${cx + 19} ${ye + 2} v-18 q0 -4 4 -4" fill="none" stroke="${K.mo}" stroke-width="3.5" stroke-linecap="round"/>`;
+    if (g.lunettes === "monocle") lun = `<circle cx="${cx + 8}" cy="${ye}" r="6" fill="#fff" fill-opacity=".25" stroke="${K.mo}" stroke-width="2"/><path d="M${cx + 13} ${ye + 4} q3 10 -2 16" fill="none" stroke="${K.mo}" stroke-width="1.2"/>`;
     return lun;
   }
   function accF(g, cx, cy, r) {
@@ -146,6 +238,16 @@
     if (g.acc === "chapeau") acc = `<ellipse cx="${cx}" cy="${cy - r * .55}" rx="${r + 12}" ry="6" fill="${K.mo}"/><path d="M${cx - r * .7} ${cy - r * .55} a${r * .7} ${r * .6} 0 0 1 ${r * 1.4} 0z" fill="${K.oc}"/><rect x="${cx - r * .7}" y="${cy - r * .75}" width="${r * 1.4}" height="4" fill="${K.co}"/>`;
     if (g.acc === "casquette") acc = `<path d="M${cx - r} ${cy - r * .3} a${r} ${r * .85} 0 0 1 ${2 * r} 0z" fill="${K.ve}"/><path d="M${cx + r * .4} ${cy - r * .35} h${r * .9} a4 4 0 0 1 0 7 h-${r * .9}z" fill="${K.ve}"/>`;
     if (g.acc === "fleur") acc = R0(5, (i) => `<circle cx="${cx + r * .78}" cy="${cy - r * .9}" r="5" fill="${K.ro}" transform="rotate(${i * 72} ${cx + r * .78} ${cy - r * .62})"/>`) + `<circle cx="${cx + r * .78}" cy="${cy - r * .62}" r="4.5" fill="${K.mo}"/>`;
+    const h = cy - r; // haut de la tête
+    if (g.acc === "explorateur") acc = `<ellipse cx="${cx}" cy="${cy - r * .5}" rx="${r + 9}" ry="5" fill="#d9c08a"/><path d="M${cx - r * .82} ${cy - r * .5} a${r * .82} ${r * .75} 0 0 1 ${r * 1.64} 0z" fill="#e6d3a3"/><rect x="${cx - r * .82}" y="${cy - r * .66}" width="${r * 1.64}" height="3.4" fill="${K.br}"/><circle cx="${cx}" cy="${h - 3}" r="2" fill="#d9c08a"/>`;
+    if (g.acc === "conique") acc = `<path d="M${cx - r - 14} ${cy - r * .3} L${cx} ${h - 16} L${cx + r + 14} ${cy - r * .3} Q${cx} ${cy - r * .05} ${cx - r - 14} ${cy - r * .3}z" fill="#e8cf8a"/><path d="M${cx} ${h - 16} L${cx - 10} ${cy - r * .2} M${cx} ${h - 16} L${cx + 10} ${cy - r * .2} M${cx} ${h - 16} L${cx} ${cy - r * .15}" stroke="#c9a85a" stroke-width="1.2"/>`;
+    if (g.acc === "couronne") acc = `<path d="M${cx - 13} ${h + 6} L${cx - 15} ${h - 10} L${cx - 7} ${h - 2} L${cx} ${h - 13} L${cx + 7} ${h - 2} L${cx + 15} ${h - 10} L${cx + 13} ${h + 6}z" fill="${K.mo}" stroke="${K.oc}" stroke-width="1.6"/><circle cx="${cx}" cy="${h}" r="2.2" fill="${K.ro}"/>`;
+    if (g.acc === "helice") acc = `<path d="M${cx - r * .9} ${cy - r * .35} a${r * .9} ${r * .8} 0 0 1 ${r * 1.8} 0z" fill="${K.ro}"/><path d="M${cx - r * .45} ${cy - r * .9} a${r * .9} ${r * .8} 0 0 1 ${r * .9} 0 l0 ${r * .55} l-${r * .9} 0z" fill="${K.mo}" opacity=".9"/><path d="M${cx} ${h + 2} v-7" stroke="${K.en}" stroke-width="2"/><ellipse cx="${cx - 8}" cy="${h - 6}" rx="8" ry="2.6" fill="${K.ci}" stroke="${K.te}" stroke-width="1"/><ellipse cx="${cx + 8}" cy="${h - 6}" rx="8" ry="2.6" fill="${K.ve}" stroke="${K.te}" stroke-width="1"/>`;
+    if (g.acc === "bonnet") acc = `<path d="M${cx - r - 1} ${cy - r * .25} a${r + 1} ${r * .95} 0 0 1 ${2 * r + 2} 0z" fill="${K.te}"/><rect x="${cx - r - 2}" y="${cy - r * .38}" width="${2 * r + 4}" height="7" rx="3" fill="${K.ci}"/><circle cx="${cx}" cy="${h - 3}" r="5.5" fill="${K.bl}"/>`;
+    if (g.acc === "pirate") acc = `<path d="M${cx - r - 8} ${cy - r * .45} Q${cx - r * .3} ${h - 18} ${cx} ${h - 8} Q${cx + r * .3} ${h - 18} ${cx + r + 8} ${cy - r * .45} Q${cx} ${cy - r * .7} ${cx - r - 8} ${cy - r * .45}z" fill="#2b2a33"/><circle cx="${cx}" cy="${h - 2}" r="3.4" fill="#fff"/><circle cx="${cx - 1.2}" cy="${h - 2.6}" r=".8" fill="#2b2a33"/><circle cx="${cx + 1.2}" cy="${h - 2.6}" r=".8" fill="#2b2a33"/>`;
+    if (g.acc === "noeud") acc = `<path d="M${cx + r * .5} ${h + 3} l-11 -8 v14z M${cx + r * .5} ${h + 3} l11 -8 v14z" fill="${K.ro}"/><circle cx="${cx + r * .5}" cy="${h + 3}" r="3.2" fill="${K.co}"/>`;
+    if (g.acc === "antennes") acc = `<path d="M${cx - 6} ${h + 2} q-4 -10 -10 -14 M${cx + 6} ${h + 2} q4 -10 10 -14" stroke="${K.en}" stroke-width="2" fill="none" stroke-linecap="round"/><circle cx="${cx - 16}" cy="${h - 12}" r="4" fill="${K.vc}"/><circle cx="${cx + 16}" cy="${h - 12}" r="4" fill="${K.ro}"/>`;
+    if (g.acc === "licorne") acc = `<path d="M${cx - 5} ${h + 4} L${cx} ${h - 20} L${cx + 5} ${h + 4}z" fill="${K.mo}" stroke="${K.oc}" stroke-width="1.4"/><path d="M${cx - 3.5} ${h - 2} l7 -3 M${cx - 2.5} ${h - 9} l5 -2" stroke="${K.oc}" stroke-width="1.4"/>`;
     if (g.acc === "bandeau") acc = `<path d="M${cx - r} ${cy - r * .4} Q${cx} ${cy - r * .75} ${cx + r} ${cy - r * .4} l0 6 Q${cx} ${cy - r * .55} ${cx - r} ${cy - r * .1}z" fill="${K.co}"/>`;
     return acc;
   }
@@ -154,8 +256,8 @@
     const { corps, col } = corpsF(g, enf);
     const ye = A.oeil ? A.oeil(cy, r) : cy + 1, e = A.ecart ? A.ecart(r) : 8, bo = cy + 11 + (A.bo || 0);
     const tete = A.tete ? A.tete(cx, cy, r, p) : `<circle cx="${cx}" cy="${cy}" r="${r}" fill="${p}"/>`;
-    return c(corps + col + (A.f ? A.f(cx, cy, r, p) : "") + tete + (A.d ? A.d(cx, cy, r, p) : "") + accF(g, cx, cy, r))
-      + yeuxF(cx, ye, e, g.yeux, A.clairYeux ? "#6b4f3a" : p) + joues(cx, cy + 9, r * .72, 3.4) + (A.sansBouche ? "" : boucheF(cx, bo, g.bouche)) + lunettesF(g, cx, ye) + extras(g, cx, ye, e) + etiquette(nom);
+    return c(corps + col + couF(g, enf) + (A.f ? A.f(cx, cy, r, p) : "") + tete + (A.d ? A.d(cx, cy, r, p) : "") + accF(g, cx, cy, r))
+      + yeuxF(cx, ye, e, g.yeux, A.clairYeux ? "#6b4f3a" : p) + sourcilsF(g, cx, ye, e, K.en) + jouesF(g, cx, cy + 9, r * .72, 3.4) + (A.sansBouche ? "" : boucheF(cx, bo, g.bouche)) + lunettesF(g, cx, ye) + extras(g, cx, ye, e) + etiquette(nom);
   }
   const cfgAvatar = (k) => ({ ...AV.defauts[k], ...((window.AVATARS || {})[k] || {}) });
   const NOMS = { papa: "Louis", maman: "Mathilde", isao: "Isao" };

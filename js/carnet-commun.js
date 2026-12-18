@@ -32,6 +32,32 @@ window.CARNET = (() => {
   setInterval(() => document.querySelectorAll("[data-heure-tz]").forEach((el) => { el.textContent = heureA(el.dataset.heureTz); }), 20000);
   const DRAPEAUX = (cc) => cc && /^[A-Z]{2}$/.test(cc) ? String.fromCodePoint(...[...cc].map((c) => 127397 + c.charCodeAt(0))) : "";
 
+  // ---- Chapitres : une étape du voyage = un chapitre (nommé par la famille à l'écriture)
+  const DEPART = "2026-12-27", AVANT = "Avant le voyage";
+  const nomPays = (cc) => { try { return cc ? new Intl.DisplayNames(["fr"], { type: "region" }).of(cc) : ""; } catch { return cc || ""; } };
+  const cleCh = (n) => String(n || "").trim().toLowerCase();
+  function chapitres(posts) {
+    const asc = posts.slice().sort((a, b) => (a.jour + (a.created_at || "")).localeCompare(b.jour + (b.created_at || "")));
+    const res = [];
+    asc.forEach((p) => {
+      const der = res[res.length - 1];
+      let nom = String(p.chapitre || "").trim() || (p.jour < DEPART ? AVANT : "");
+      if (!nom) nom = der && der.nom !== AVANT ? der.nom : (p.ville || p.lieu || nomPays(p.pays) || "En route");
+      if (der && cleCh(der.nom) === cleCh(nom)) der.posts.push(p);
+      else res.push({ nom, posts: [p] });
+    });
+    res.forEach((c, i) => {
+      c.n = i + 1; c.du = c.posts[0].jour; c.au = c.posts[c.posts.length - 1].jour;
+      const pays = c.posts.map((p) => p.pays).filter(Boolean);
+      c.pays = pays.length ? pays.sort((a, b) => pays.filter((x) => x === b).length - pays.filter((x) => x === a).length)[0] : "";
+      c.icone = c.nom === AVANT ? "🎒" : (DRAPEAUX(c.pays) || "📍");
+      c.posts.reverse(); // le plus récent en haut, comme le reste du carnet
+    });
+    return res;
+  }
+  const fmtCourt = (iso) => new Date(iso + "T12:00:00").toLocaleDateString("fr-FR", { day: "numeric", month: "short" }).replace(/^1 /, "1er ");
+  const datesCh = (c) => c.du === c.au ? fmtCourt(c.du) : `${fmtCourt(c.du)} → ${fmtCourt(c.au)}`;
+
   const urlMedia = (chemin) => `${C.url}/storage/v1/object/public/${C.bucket}/${chemin}`;
 
   const fmtJour = (iso) => new Date(iso + "T12:00:00").toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" });
@@ -150,5 +176,5 @@ window.CARNET = (() => {
     el.after(s); setTimeout(() => s.remove(), 2500);
   }
 
-  return { rest, chargerPosts, famille, urlMedia, rendrePost, brancher, esc, METEO, meteoDepuisWmo, visionneuse, DRAPEAUX };
+  return { rest, chargerPosts, famille, urlMedia, rendrePost, brancher, esc, METEO, meteoDepuisWmo, visionneuse, DRAPEAUX, chapitres, datesCh, DEPART, AVANT, cleCh };
 })();

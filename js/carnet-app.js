@@ -184,13 +184,26 @@ window.CARNET_APP = (() => {
           <span class="txt"><b>${esc(b.e.titre || (b.e.texte || "").slice(0, 40) || "Sans titre")}</b><span class="petit">${b.e.fichiers.length ? `📷 ${b.e.fichiers.length} · ` : ""}${new Date(b.maj).toLocaleString("fr-FR", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}</span></span>
           <button class="btn mini" data-brouv="${b.id}">Reprendre</button><button class="lien-mini" data-brsup="${b.id}" aria-label="Supprimer">✕</button></div>`).join("")}</section>` : ""}
         ${pagesAttente}
-        ${posts.map((p) => window.CARNET.rendrePost(p, { famille: true })).join("") || (attente.length ? "" : `<section class="bloc mot"><div class="em">📖</div><p>Le carnet est tout neuf. Première page ?</p></section>`)}`;
+        ${window.CARNET.chapitres(posts).reverse().map((c) => `<div class="chap-titre"><span>${c.icone}</span><b>${esc(c.nom)}</b><small>${window.CARNET.datesCh(c)}</small><button class="lien-mini" data-chap="${c.n}">renommer</button></div>
+          ${c.posts.map((p) => window.CARNET.rendrePost(p, { famille: true })).join("")}`).join("") || (attente.length ? "" : `<section class="bloc mot"><div class="em">📖</div><p>Le carnet est tout neuf. Première page ?</p></section>`)}`;
       $("#ecrire", vue).onclick = () => editeur();
       vue.querySelectorAll("[data-brouv]").forEach((b) => b.onclick = () => editeur({ brouillon: brouillons.find((x) => x.id === b.dataset.brouv) }));
       vue.querySelectorAll("[data-brsup]").forEach((b) => b.onclick = async () => { if (confirm("Supprimer ce brouillon ?")) { await brouillonSuppr(b.dataset.brsup); rafraichir(); } });
       $("#regCarnet", vue).onclick = reglages;
       $("#vignettes", vue).onclick = atelierVignettes;
       const s = $("#syncMaint", vue); if (s) s.onclick = () => synchroniser(false);
+      vue.querySelectorAll("[data-chap]").forEach((b) => b.onclick = () => {
+        const c = window.CARNET.chapitres(posts)[+b.dataset.chap - 1]; if (!c) return;
+        A().feuille(`<h2>Renommer le chapitre</h2><label class="champ">Nom<input id="chN" maxlength="60" value="${esc(c.nom)}"></label>
+          <div class="rangee"><button class="btn" id="chOk">Enregistrer</button><button class="btn sec" id="chAnn">Annuler</button></div>`, (o) => {
+          $("#chAnn", o).onclick = A().fermerFeuille;
+          $("#chOk", o).onclick = async () => {
+            const nom = $("#chN", o).value.trim(); if (!nom) return;
+            try { await window.CARNET.famille(code(), "chapitre", { ids: c.posts.map((p) => p.id), nom }); A().fermerFeuille(); charger(); }
+            catch (err) { A().toast(err.message); }
+          };
+        });
+      });
       window.CARNET.brancher(vue, { nomParDefaut: auteurDefaut(), apres: charger });
       vue.querySelectorAll("[data-suppost]").forEach((b) => b.onclick = async () => {
         if (!confirm("Supprimer cette page du carnet, avec ses photos et commentaires ?")) return;
@@ -263,6 +276,23 @@ window.CARNET_APP = (() => {
       : { auteur: auteurDefaut(), titre: "", jour: aujISO(), lieu: "", texte: "", isao: [], gommettes: null, fichiers: [], voix: null, occupe: 0, place: null, meteo: null, temp: null, tz: null };
     e.isao = (e.isao || []).filter((h) => h.startsWith("h:"));
     if (!br) { const ic = A().ici && A().ici(); if (ic && !ic.avant && ic.lat != null) e.place = { ville: ic.nom, pays: ic.cc, lat: ic.lat, lon: ic.lon }; }
+    // Chapitre proposé : « Avant le voyage » avant le départ, sinon le chapitre en cours, ou la ville si on a changé d'endroit
+    const chapsConnus = () => window.CARNET.chapitres(JSON.parse(localStorage.getItem(CACHE) || "[]"));
+    const chapDefaut = () => {
+      const C = window.CARNET; if (e.jour < C.DEPART) return C.AVANT;
+      const der = chapsConnus().pop(), ville = e.place && e.place.ville;
+      if (der && der.nom !== C.AVANT && (!ville || der.posts.some((p) => C.cleCh(p.ville) === C.cleCh(ville)) || C.cleCh(der.nom) === C.cleCh(ville))) return der.nom;
+      return ville || (der && der.nom !== C.AVANT ? der.nom : "");
+    };
+    const chapsProposes = () => {
+      const C = window.CARNET, l = [];
+      const add = (n) => { if (n && !l.some((x) => C.cleCh(x) === C.cleCh(n))) l.push(n); };
+      if (e.jour < C.DEPART) add(C.AVANT);
+      const der = chapsConnus().pop(); if (der && der.nom !== C.AVANT) add(der.nom);
+      if (e.place) add(e.place.ville);
+      return l;
+    };
+    if (e.chapitre === undefined) e.chapitre = chapDefaut();
     const o = document.createElement("div");
     o.className = "atelier"; o.style.overflowY = "auto"; o.style.display = "block";
     document.body.appendChild(o);
@@ -274,6 +304,10 @@ window.CARNET_APP = (() => {
         <div class="chips">${["Louis", "Mathilde", "Tous les trois"].map((n) => `<button class="chip ${n === e.auteur ? "actif" : ""}" data-aut="${n}">${n}</button>`).join("")}</div>
         <label class="champ">Titre<input id="eT" value="${esc(e.titre)}" placeholder="Le jour où Isao a vu une tortue"></label>
         <label class="champ">Jour<input type="date" id="eJ" value="${e.jour}"></label>
+        <section class="bloc e-chap"><h3>Chapitre</h3>
+          <input id="eCh" maxlength="60" value="${esc(e.chapitre)}" placeholder="Hong Kong, Moalboal…">
+          <div class="chips">${chapsProposes().map((n) => `<button class="chip ${window.CARNET.cleCh(n) === window.CARNET.cleCh(e.chapitre) ? "actif" : ""}" data-ch="${esc(n)}">${esc(n)}</button>`).join("")}</div>
+        </section>
         <section class="bloc e-lieu"><h3>Où ?</h3>
           ${e.place ? `<div class="e-place">📍 <b>${esc(e.place.ville)}</b> ${window.CARNET.DRAPEAUX(e.place.pays)}<button class="lien-mini" id="eLChg">changer</button></div>` : ""}
           <form class="e-cherche" id="eLF" ${e.place && !e.chLieu ? "hidden" : ""}><input id="eLQ" placeholder="Une ville, une plage, une adresse…" value="${esc(e.lieuQ || "")}"><button class="btn sec mini">Chercher</button></form>
@@ -324,7 +358,7 @@ window.CARNET_APP = (() => {
       });
       const choisirPlace = async (pl) => {
         e.place = { ville: pl.ville, pays: pl.pays, lat: arrondi(pl.lat), lon: arrondi(pl.lon) };
-        e.chLieu = false; e.lieuxTrouves = []; e.lieuQ = ""; rendre();
+        e.chLieu = false; e.lieuxTrouves = []; e.lieuQ = ""; if (!e.chapTouche) e.chapitre = chapDefaut(); rendre();
         let m = null; try { m = await meteoMaintenant(e.place.lat, e.place.lon); } catch { }
         garder(); if (m) Object.assign(e, m, { meteoAuto: true }); rendre();
       };
@@ -347,6 +381,8 @@ window.CARNET_APP = (() => {
           choisirPlace(pl);
         }, () => A().toast("Position indisponible"), { enableHighAccuracy: false, timeout: 15000, maximumAge: 600000 });
       };
+      o.querySelectorAll("[data-ch]").forEach((b) => b.onclick = () => { garder(); e.chapitre = b.dataset.ch; e.chapTouche = true; rendre(); });
+      $("#eJ", o).onchange = () => { garder(); rendre(); };
       o.querySelectorAll("[data-met]").forEach((b) => b.onclick = () => { garder(); e.meteo = e.meteo === b.dataset.met ? null : b.dataset.met; rendre(); });
       o.querySelectorAll("[data-supf]").forEach((b) => b.onclick = () => { garder(); e.fichiers.splice(+b.dataset.supf, 1); rendre(); });
       const ajouter = async (ev) => {
@@ -377,7 +413,7 @@ window.CARNET_APP = (() => {
         if (e.voix) fichiers.push({ genre: "audio", blob: e.voix.blob, type: e.voix.blob.type || "audio/webm", legende: "La voix d'Isao" });
         await attenteMettre({
           client_id: uid(), cree: Date.now(), fichiers,
-          post: { auteur: e.auteur, titre: e.titre.trim(), jour: e.jour, lieu: e.place ? e.place.ville : (e.lieu || "").trim(), texte: e.texte.trim(), isao: e.isao, gommettes: e.gommettes,
+          post: { auteur: e.auteur, titre: e.titre.trim(), jour: e.jour, lieu: e.place ? e.place.ville : (e.lieu || "").trim(), chapitre: (e.chapitre || "").trim() || chapDefaut(), texte: e.texte.trim(), isao: e.isao, gommettes: e.gommettes,
             ...(e.place ? { ville: e.place.ville, pays: e.place.pays, lat: e.place.lat, lon: e.place.lon } : {}), tz: e.tz, meteo: e.meteo, temp: e.temp }
         });
         if (br) await brouillonSuppr(idBrouillon);
@@ -390,7 +426,10 @@ window.CARNET_APP = (() => {
     const garder = () => {
       const g = (id) => { const el = $(id, o); return el ? el.value : null; };
       o.querySelectorAll("[data-leg]").forEach((i) => { const f = e.fichiers[+i.dataset.leg]; if (f) f.legende = i.value; });
+      const j0 = e.jour;
       e.titre = g("#eT") ?? e.titre; e.jour = g("#eJ") || e.jour; e.texte = g("#eX") ?? e.texte;
+      const ch = g("#eCh"); if (ch !== null && ch !== e.chapitre) { e.chapitre = ch; e.chapTouche = true; }
+      if (!e.chapTouche && e.jour !== j0) e.chapitre = chapDefaut();
       const gl = g("#eGomLeg"); if (gl !== null && e.gommettes) e.gommettes.legende = gl.trim() || undefined;
       const tp = g("#eTp"); if (tp !== null) e.temp = tp.trim() === "" || isNaN(+tp.replace(",", ".")) ? null : Math.round(+tp.replace(",", "."));
     };
@@ -518,7 +557,8 @@ window.CARNET_APP = (() => {
     const G = window.GOMMETTES, AV = G.AV;
     const cfg = { papa: G.cfgAvatar("papa"), maman: G.cfgAvatar("maman"), isao: G.cfgAvatar("isao") };
     const NOMS = { papa: "Louis", maman: "Mathilde", isao: "Isao" };
-    let qui = auteurDefaut() === "Mathilde" ? "maman" : "papa";
+    let qui = auteurDefaut() === "Mathilde" ? "maman" : "papa", ong = "qui";
+    const ongletsV = () => [["qui", "Qui ?"], ...((cfg[qui].espece || "humain") === "humain" ? [["tete", "Cheveux"]] : []), ["visage", "Visage"], ["habits", "Habits"], ["deco", "Chapeaux, lunettes"]];
     const o = document.createElement("div"); o.className = "atelier vignettes"; document.body.appendChild(o);
     const svg = (c, vb = "-4 -4 108 108", nom) => `<svg viewBox="${vb}">${G.avatar(c, nom)}</svg>`;
     const pastilles = (cle, couleurs, actuel) => `<div class="v-pastilles">${couleurs.map((col) => `<button data-k="${cle}" data-v="${col}" class="${(actuel || cfg[qui][cle]) === col ? "a" : ""}" style="background:${col}" aria-label="${col}"></button>`).join("")}</div>`;
@@ -532,23 +572,25 @@ window.CARNET_APP = (() => {
         <div class="atelier-haut"><button class="btn sec mini" id="vAnn">Annuler</button><b>Nos vignettes</b><button class="btn corail mini" id="vOk">Enregistrer</button></div>
         <div class="atelier-fonds">${Object.keys(NOMS).map((k) => `<button data-qui="${k}" class="${k === qui ? "a" : ""}">${NOMS[k]}</button>`).join("")}</div>
         <div class="v-apercu">${svg(c, "-4 -4 108 108", NOMS[qui])}</div>
+        <div class="atelier-onglets v-onglets">${ongletsV().map(([k, nom]) => `<button data-ong="${k}" class="${k === ong ? "a" : ""}">${nom}</button>`).join("")}</div>
         <div class="v-reglages">
-          ${formes("espece", AV.espece, "humain")}
-          ${animal ? `<h4>Couleur</h4>${pastilles("pelage", AV.pelage, c.pelage || G.couleurAnimal(esp))}` : `<h4>Peau</h4>${pastilles("peau", AV.peau)}
-          <h4>Cheveux</h4>${formes("cheveux", AV.cheveux)}${pastilles("cc", AV.cheveuxC)}
-          ${qui === "isao" ? "" : `<h4>Barbe</h4>${formes("barbe", AV.barbe)}`}`}
-          <h4>Yeux</h4>${formes("yeux", AV.yeux, "normaux")}
-          ${esp === "canard" ? "" : `<h4>Bouche</h4>${formes("bouche", AV.bouche, "sourire")}`}
-          <h4>Lunettes</h4>${formes("lunettes", AV.lunettes)}
-          <h4>Haut</h4>${pastilles("haut", AV.haut)}
-          <h4>Accessoire</h4>${formes("acc", AV.acc)}
+          ${ong === "qui" ? `${formes("espece", AV.espece, "humain")}
+            ${animal ? `<h4>Couleur</h4>${pastilles("pelage", AV.pelage, c.pelage || G.couleurAnimal(esp))}` : `<h4>Peau</h4>${pastilles("peau", AV.peau)}`}` : ""}
+          ${ong === "tete" ? `<h4>Cheveux</h4>${formes("cheveux", AV.cheveux)}<h4>Couleur des cheveux</h4>${pastilles("cc", AV.cheveuxC)}
+            ${qui === "isao" ? "" : `<h4>Barbe</h4>${formes("barbe", AV.barbe)}`}` : ""}
+          ${ong === "visage" ? `<h4>Yeux</h4>${formes("yeux", AV.yeux, "normaux")}<h4>Sourcils</h4>${formes("sourcils", AV.sourcils, "non")}
+            ${esp === "canard" || esp === "pingouin" ? "" : `<h4>Bouche</h4>${formes("bouche", AV.bouche, "sourire")}`}
+            ${animal ? "" : `<h4>Nez</h4>${formes("nez", AV.nez, "non")}`}<h4>Joues</h4>${formes("joues", AV.joues, "rose")}` : ""}
+          ${ong === "habits" ? `<h4>Couleur du haut</h4>${pastilles("haut", AV.haut)}<h4>Motif</h4>${formes("motif", AV.motif, "uni")}<h4>Autour du cou</h4>${formes("cou", AV.cou, "non")}` : ""}
+          ${ong === "deco" ? `<h4>Sur la tête</h4>${formes("acc", AV.acc, "non")}<h4>Lunettes</h4>${formes("lunettes", AV.lunettes, "non")}` : ""}
         </div>`;
       $("#vAnn", o).onclick = () => o.remove();
       $("#vOk", o).onclick = () => {
         window.AVATARS = cfg; localStorage.setItem("avatars", JSON.stringify(cfg)); localStorage.setItem("avatars-a-envoyer", "1");
         o.remove(); envoyerAvatars(); rafraichir();
       };
-      o.querySelectorAll("[data-qui]").forEach((b) => b.onclick = () => { qui = b.dataset.qui; rendre(); });
+      o.querySelectorAll("[data-qui]").forEach((b) => b.onclick = () => { qui = b.dataset.qui; if (!ongletsV().some(([k]) => k === ong)) ong = "qui"; rendre(); });
+      o.querySelectorAll("[data-ong]").forEach((b) => b.onclick = () => { ong = b.dataset.ong; rendre(); });
       o.querySelectorAll("[data-k]").forEach((b) => b.onclick = () => {
         cfg[qui][b.dataset.k] = b.dataset.v;
         if (b.dataset.k === "espece") delete cfg[qui].pelage;

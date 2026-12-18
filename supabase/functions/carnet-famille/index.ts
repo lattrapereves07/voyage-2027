@@ -108,6 +108,7 @@ Deno.serve(async (req) => {
         titre: texte(p.titre, 200),
         texte: texte(p.texte, 20000),
         lieu: texte(p.ville || p.lieu, 120),
+        chapitre: texte(String(p.chapitre || "").trim(), 60),
         ville: texte(p.ville, 120),
         pays,
         // Position arrondie à ~1 km : jamais l'adresse exacte
@@ -131,6 +132,16 @@ Deno.serve(async (req) => {
         if (typeof EdgeRuntime !== "undefined") EdgeRuntime.waitUntil(envoi); else await envoi;
       }
       return json({ post: data });
+    }
+
+    case "chapitre": {
+      // Renommer un chapitre : on change le nom sur toutes ses pages
+      const ids = Array.isArray(corps.ids) ? corps.ids.slice(0, 500).map((x: unknown) => String(x)) : [];
+      const nom = texte(String(corps.nom || "").trim(), 60);
+      if (!ids.length || !nom) return json({ erreur: "Nom manquant" }, 400);
+      const { error } = await db.from("posts").update({ chapitre: nom }).in("id", ids);
+      if (error) return json({ erreur: error.message }, 500);
+      return json({ ok: true });
     }
 
     case "supprimer_post": {
