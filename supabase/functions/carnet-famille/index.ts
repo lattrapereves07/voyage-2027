@@ -63,16 +63,21 @@ Deno.serve(async (req) => {
     }
 
     case "sac": {
-      // Liste d'affaires partagée : fusion objet par objet, la modification la plus récente gagne
-      const propre = (x: any) => (x && /^[a-z0-9-]{1,40}$/i.test(String(x.id)) && ["tous", "papa", "maman", "isao"].includes(x.qui)) ? {
-        id: String(x.id), qui: x.qui, t: String(x.t || "").slice(0, 80), ess: !!x.ess, ok: !!x.ok, ok2: !!x.ok2, m: Number(x.m) || 0, ...(x.del ? { del: true } : {}),
-      } : null;
+      // Listes partagées (affaires, rappels) : fusion objet par objet, la modification la plus récente gagne
+      const nom = corps.nom === "rappels" ? "rappels" : "sac";
+      const idOk = (x: any) => x && /^[a-z0-9-]{1,40}$/i.test(String(x.id));
+      const base = (x: any) => ({ id: String(x.id), m: Number(x.m) || 0, ...(x.del ? { del: true } : {}) });
+      const propre = nom === "sac"
+        ? (x: any) => (idOk(x) && ["tous", "papa", "maman", "isao"].includes(x.qui)) ? { ...base(x), qui: x.qui, t: String(x.t || "").slice(0, 80), ess: !!x.ess, ok: !!x.ok, ok2: !!x.ok2 } : null
+        : (x: any) => idOk(x) ? { ...base(x), titre: String(x.titre || "").slice(0, 200), date: /^\d{4}-\d{2}-\d{2}$/.test(String(x.date)) ? String(x.date) : "",
+            cat: String(x.cat || "autre").replace(/[^a-z]/g, "").slice(0, 20), note: String(x.note || "").slice(0, 1000), fait: !!x.fait } : null;
       const recus = (Array.isArray(corps.items) ? corps.items.slice(0, 600) : []).map(propre).filter(Boolean) as any[];
-      const { data: ligne } = await db.from("sac").select("items").eq("id", 1).maybeSingle();
+      const rang = nom === "sac" ? 1 : 2;
+      const { data: ligne } = await db.from("sac").select("items").eq("id", rang).maybeSingle();
       const tout = new Map<string, any>();
       for (const x of [...((ligne?.items as any[]) || []), ...recus]) { const y = tout.get(x.id); if (!y || x.m > y.m) tout.set(x.id, x); }
       const items = [...tout.values()];
-      const { error } = await db.from("sac").upsert({ id: 1, items, maj: new Date().toISOString() });
+      const { error } = await db.from("sac").upsert({ id: rang, items, maj: new Date().toISOString() });
       return error ? json({ erreur: error.message }, 500) : json({ items });
     }
 

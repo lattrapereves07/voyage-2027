@@ -41,6 +41,9 @@
       const d = defaut();
       // Ajoute les nouveaux rappels de base apparus dans une mise à jour de l'appli
       s.rappels.forEach((r) => { if (r.id === "r7" && /vaccins/.test(r.titre)) r.titre = "Trousse santé d'Isao"; });
+      // Partage entre téléphones : chaque rappel porte une date de modification ; ce qui est déjà coché ou supprimé l'emporte sur l'état de départ
+      s.rappels.forEach((r) => { if (r.m == null) r.m = r.fait ? 1 : 0; });
+      (s.rappelsSupprimes || []).forEach((id) => { if (!s.rappels.some((r) => r.id === id)) s.rappels.push({ id, titre: "", date: "", cat: "autre", note: "", fait: false, del: true, m: 1 }); });
       const ids = new Set(s.rappels.map((r) => r.id));
       d.rappels.forEach((r) => { if (!ids.has(r.id) && !(s.rappelsSupprimes || []).includes(r.id)) s.rappels.push(r); });
       if (s.valise) { const vids = new Set(s.valise.map((v) => v.id)); d.valise.forEach((v) => { if (!vids.has(v.id) && !(s.valiseSupprimes || []).includes(v.id)) s.valise.push(v); }); }
@@ -216,7 +219,7 @@
     const jour = joursEntre(depart, today) + 1;
     let mots = 0;
     Object.values(etat.progres).forEach((o) => Object.values(o).forEach((n) => { if (n >= 2) mots++; }));
-    const rappelsRestants = etat.rappels.filter((r) => !r.fait).length;
+    const rappelsRestants = etat.rappels.filter((r) => !r.fait && !r.del).length;
     return { prevu, parcouru, pays: pays.size, jour, mots, rappelsRestants, etapeActuelle: datees.filter((e) => versDate(e.du) <= today).pop() };
   }
 
@@ -388,7 +391,7 @@
       },
       meteo: () => `<section class="carte-acc acc-meteo"><div class="titre-ligne"><h2>Météo</h2><button class="lien-mini" id="mtMaj" aria-label="Actualiser la météo">↻ actualiser</button></div><div id="zMeteo">${blocMeteoHTML(JSON.parse(localStorage.getItem(CLE_METEO) || "null"), l)}</div></section>`,
       rappels: () => {
-        const r = etat.rappels.filter((x) => !x.fait && x.date).sort((a, b) => a.date.localeCompare(b.date)).slice(0, 3);
+        const r = etat.rappels.filter((x) => !x.fait && !x.del && x.date).sort((a, b) => a.date.localeCompare(b.date)).slice(0, 3);
         return `<section class="carte-acc acc-rappels"><div class="titre-ligne"><h2>📌 À venir</h2><a href="#/recap" class="lien">Tout voir</a></div>
           ${r.length ? r.map(rappelHTML).join("") : `<p class="vide">Aucun rappel daté à venir 🎉</p>`}</section>`;
       },
@@ -769,26 +772,33 @@
     const onglets = [["rappels", "À faire"], ["valise", "Nos affaires"], ["etapes", "Étapes"], ["pays", "Infos pays"], ["argent", "Argent"]];
     vue.innerHTML = `<div class="chips onglets">${onglets.map(([k, v]) => `<button class="chip ${k === ui.recapOnglet ? "actif" : ""}" data-o="${k}">${v}</button>`).join("")}</div><div id="zoneRecap"></div>`;
     vue.querySelectorAll("[data-o]").forEach((b) => b.onclick = () => { ui.recapOnglet = b.dataset.o; rendre(); });
-    if (ui.recapOnglet === "valise") sacSynchro($("#zoneRecap"));
+    if (ui.recapOnglet === "valise") sacSynchro(1); else if (ui.recapOnglet === "rappels") listeSynchro("rappels", 1);
     ({ rappels: ongletRappels, valise: ongletValise, etapes: ongletEtapes, pays: ongletPays, argent: ongletArgent })[ui.recapOnglet]($("#zoneRecap"));
   }
 
   // ---------- Nos affaires (partagées entre les téléphones) ----------
   const QUI_SAC = [["tous", "Tout le monde"], ["papa", "Louis"], ["maman", "Mathilde"], ["isao", "Isao"]];
   let _sacEnvoi = null, _sacMode = "grand", _sacEdit = null;
-  function sacSynchro(zone) {
-    clearTimeout(_sacEnvoi);
-    _sacEnvoi = setTimeout(async () => {
+  // Listes partagées entre les téléphones (fusion objet par objet côté serveur)
+  const _envois = {};
+  function listeSynchro(nom, vite) {
+    clearTimeout(_envois[nom]);
+    _envois[nom] = setTimeout(async () => {
       const c = localStorage.getItem("carnet-code"); if (!c || !navigator.onLine) return;
       try {
-        const r = await window.CARNET.famille(c, "sac", { items: etat.sac });
+        const r = await window.CARNET.famille(c, "sac", { nom, items: etat[nom] });
         if (r && Array.isArray(r.items)) {
-          const avant = JSON.stringify(etat.sac); etat.sac = r.items; sauver();
-          if (zone && zone.isConnected && avant !== JSON.stringify(etat.sac) && !zone.contains(document.activeElement)) ongletValise(zone);
+          const avant = JSON.stringify(etat[nom]); etat[nom] = r.items; sauver();
+          const z = $("#zoneRecap");
+          if (avant !== JSON.stringify(etat[nom]) && !(z && z.contains(document.activeElement)) && !document.querySelector("#overlay:not([hidden])")) rendre();
         }
       } catch { /* on réessaiera */ }
-    }, zone ? 300 : 1200);
+    }, vite ? 200 : 1200);
   }
+  const sacSynchro = (vite) => listeSynchro("sac", vite);
+  window.addEventListener("online", () => { listeSynchro("sac", 1); listeSynchro("rappels", 1); });
+  setTimeout(() => { listeSynchro("sac", 1); listeSynchro("rappels", 1); }, 1500);
+
   function ongletValise(z) {
     const vivants = etat.sac.filter((x) => !x.del), etape = _sacMode === "etape";
     const liste = etape ? vivants.filter((x) => x.ess) : vivants, cle = etape ? "ok2" : "ok";
@@ -848,13 +858,14 @@
     </div>`;
   }
   function brancherRappels() {
-    vue.querySelectorAll("[data-r]").forEach((c) => c.onchange = () => { const r = etat.rappels.find((x) => x.id === c.dataset.r); r.fait = c.checked; sauver(); rendre(); });
+    vue.querySelectorAll("[data-r]").forEach((c) => c.onchange = () => { const r = etat.rappels.find((x) => x.id === c.dataset.r); r.fait = c.checked; r.m = Date.now(); sauver(); rendre(); listeSynchro("rappels"); });
     vue.querySelectorAll("[data-edit]").forEach((b) => b.onclick = () => editerRappel(etat.rappels.find((x) => x.id === b.dataset.edit)));
   }
 
   function ongletRappels(zone) {
     const tri = (a, b) => (a.date || "9999").localeCompare(b.date || "9999");
-    const afaire = etat.rappels.filter((r) => !r.fait).sort(tri), faits = etat.rappels.filter((r) => r.fait).sort(tri);
+    const vivants = etat.rappels.filter((r) => !r.del);
+    const afaire = vivants.filter((r) => !r.fait).sort(tri), faits = vivants.filter((r) => r.fait).sort(tri);
     zone.innerHTML = `
       <section class="bloc"><div class="rangee" style="justify-content:space-between"><h3 style="margin:0">À faire (${afaire.length})</h3><button class="btn mini" id="ajR">+ Ajouter</button></div>
         ${afaire.map(rappelHTML).join("") || "<p>Rien 🎉</p>"}</section>
@@ -885,11 +896,12 @@
       $("#fAnn", o).onclick = fermerFeuille;
       $("#fOk", o).onclick = () => {
         r.titre = $("#fT", o).value.trim() || "Sans titre"; r.date = $("#fD", o).value; r.cat = $("#fC", o).value; r.note = $("#fN", o).value.trim();
+        r.m = Date.now();
         if (nv) etat.rappels.push(r);
-        sauver(); fermerFeuille(); rendre();
+        sauver(); fermerFeuille(); rendre(); listeSynchro("rappels");
       };
       const sup = $("#fSup", o);
-      if (sup) sup.onclick = () => { etat.rappels = etat.rappels.filter((x) => x.id !== r.id); etat.rappelsSupprimes.push(r.id); sauver(); fermerFeuille(); rendre(); };
+      if (sup) sup.onclick = () => { if (!confirm("Supprimer ce rappel ?")) return; Object.assign(r, { del: true, m: Date.now() }); sauver(); fermerFeuille(); rendre(); listeSynchro("rappels"); };
     });
   }
 
@@ -1028,7 +1040,7 @@
   };
 
   // ---------- Hors ligne ----------
-  const VERSION = "0.23.0";
+  const VERSION = "0.24.0";
   const majReseau = () => { $("#horsLigne").hidden = navigator.onLine; };
   window.addEventListener("online", majReseau); window.addEventListener("offline", majReseau); majReseau();
   if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
@@ -1038,5 +1050,20 @@
   window.APP = { toast, feuille, fermerFeuille, ici, lieuActuel: () => { const e = stats().etapeActuelle; return e ? e.lieu : ""; } };
 
   if (!location.hash) location.hash = "#/accueil";
-  rendre();
+  // L'appli est réservée à la famille : il faut le code famille (vérifié en ligne une fois)
+  function verrou() {
+    const v = document.createElement("div"); v.id = "verrou";
+    v.innerHTML = `<form><h1>Voyage 2027</h1><input id="vCode" placeholder="Code famille" autocomplete="off" autocapitalize="none"><button class="btn">Entrer</button><p class="petit" id="vEtat"></p>
+      <a href="carnet.html">Le carnet des trois explorateurs ›</a></form>`;
+    document.body.appendChild(v);
+    $("form", v).onsubmit = async (ev) => {
+      ev.preventDefault(); const c = $("#vCode", v).value.trim().toLowerCase(); if (!c) return;
+      const et = $("#vEtat", v);
+      if (!navigator.onLine) { et.textContent = "Pas de réseau"; return; }
+      et.textContent = "…";
+      try { await window.CARNET.famille(c, "verifier"); } catch (e) { et.textContent = e.message; return; }
+      localStorage.setItem("carnet-code", c); v.remove(); rendre(); listeSynchro("sac", 1); listeSynchro("rappels", 1);
+    };
+  }
+  if (localStorage.getItem("carnet-code")) rendre(); else verrou();
 })();
