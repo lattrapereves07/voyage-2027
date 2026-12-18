@@ -46,6 +46,20 @@ Deno.serve(async (req) => {
       return error ? json({ erreur: error.message }, 500) : json({ ok: true });
     }
 
+    case "avatars": {
+      // Vignettes composées par la famille (réglages de dessin, pas de photo)
+      const a = corps.avatars;
+      if (!a || typeof a !== "object" || JSON.stringify(a).length > 4000) return json({ erreur: "Vignettes invalides" }, 400);
+      const propre: Record<string, Record<string, string>> = {};
+      for (const k of ["papa", "maman", "isao"]) {
+        if (!a[k] || typeof a[k] !== "object") continue;
+        propre[k] = {};
+        for (const [c, v] of Object.entries(a[k])) if (/^[a-z]{1,12}$/.test(c) && /^[#a-z0-9-]{1,16}$/i.test(String(v))) propre[k][c] = String(v);
+      }
+      const { error } = await db.from("situation").upsert({ id: 1, avatars: propre });
+      return error ? json({ erreur: error.message }, 500) : json({ ok: true });
+    }
+
     case "preparer": {
       // Renvoie une URL d'envoi signée pour chaque fichier
       const fichiers = Array.isArray(corps.fichiers) ? corps.fichiers.slice(0, 20) : [];

@@ -174,7 +174,7 @@ window.CARNET_APP = (() => {
         <section class="bloc">
           <div class="rangee" style="justify-content:space-between">
             <button class="btn corail" id="ecrire">Écrire une page</button>
-            <button class="btn sec mini" id="regCarnet">Code famille</button>
+            <span class="rangee"><button class="btn sec mini" id="vignettes">Nos vignettes</button><button class="btn sec mini" id="regCarnet">Code famille</button></span>
           </div>
           <p class="petit" style="margin-top:.6rem">${attente.length ? `⏳ ${attente.length} page(s) en attente · <button class="lien-mini" id="syncMaint">publier maintenant</button>` : "Tout est publié."}
             · <a href="carnet.html" target="_blank" rel="noopener">voir la page des proches ↗</a></p>
@@ -189,6 +189,7 @@ window.CARNET_APP = (() => {
       vue.querySelectorAll("[data-brouv]").forEach((b) => b.onclick = () => editeur({ brouillon: brouillons.find((x) => x.id === b.dataset.brouv) }));
       vue.querySelectorAll("[data-brsup]").forEach((b) => b.onclick = async () => { if (confirm("Supprimer ce brouillon ?")) { await brouillonSuppr(b.dataset.brsup); rafraichir(); } });
       $("#regCarnet", vue).onclick = reglages;
+      $("#vignettes", vue).onclick = atelierVignettes;
       const s = $("#syncMaint", vue); if (s) s.onclick = () => synchroniser(false);
       window.CARNET.brancher(vue, { nomParDefaut: auteurDefaut(), apres: charger });
       vue.querySelectorAll("[data-suppost]").forEach((b) => b.onclick = async () => {
@@ -206,6 +207,8 @@ window.CARNET_APP = (() => {
     rendreTout();
     charger();
     synchroniser();
+    envoyerAvatars();
+    recevoirAvatars().then((change) => { if (change && vueEl === vue && location.hash.startsWith("#/carnet")) rendreTout(); });
   }
 
   function reglages() {
@@ -488,6 +491,58 @@ window.CARNET_APP = (() => {
       const fin = () => { drag = null; };
       svg.addEventListener("pointerup", fin); svg.addEventListener("pointercancel", fin);
     }
+    rendre();
+  }
+
+  // ---------- Nos vignettes : chacun compose la sienne ----------
+  window.AVATARS = JSON.parse(localStorage.getItem("avatars") || "null") || undefined;
+  async function envoyerAvatars() {
+    if (!localStorage.getItem("avatars-a-envoyer") || !code() || !navigator.onLine) return;
+    try { await window.CARNET.famille(code(), "avatars", { avatars: window.AVATARS || {} }); localStorage.removeItem("avatars-a-envoyer"); } catch { /* on réessaiera */ }
+  }
+  async function recevoirAvatars() {
+    if (localStorage.getItem("avatars-a-envoyer") || !navigator.onLine) return false;
+    try {
+      const r = await window.CARNET.rest("situation?select=avatars&id=eq.1");
+      const a = r && r[0] && r[0].avatars;
+      if (a && JSON.stringify(a) !== localStorage.getItem("avatars")) { window.AVATARS = a; localStorage.setItem("avatars", JSON.stringify(a)); return true; }
+    } catch { /* hors ligne */ }
+    return false;
+  }
+  function atelierVignettes() {
+    const G = window.GOMMETTES, AV = G.AV;
+    const cfg = { papa: G.cfgAvatar("papa"), maman: G.cfgAvatar("maman"), isao: G.cfgAvatar("isao") };
+    const NOMS = { papa: "Louis", maman: "Mathilde", isao: "Isao" };
+    let qui = auteurDefaut() === "Mathilde" ? "maman" : "papa";
+    const o = document.createElement("div"); o.className = "atelier vignettes"; document.body.appendChild(o);
+    const svg = (c, vb = "-4 -4 108 108") => `<svg viewBox="${vb}">${G.avatar(c)}</svg>`;
+    const pastilles = (cle, couleurs) => `<div class="v-pastilles">${couleurs.map((col) => `<button data-k="${cle}" data-v="${col}" class="${cfg[qui][cle] === col ? "a" : ""}" style="background:${col}" aria-label="${col}"></button>`).join("")}</div>`;
+    const formes = (cle, choix) => `<div class="v-formes">${Object.entries(choix).map(([v, nom]) => `<button data-k="${cle}" data-v="${v}" class="${cfg[qui][cle] === v ? "a" : ""}" aria-label="${nom}">${svg({ ...cfg[qui], [cle]: v }, "14 6 72 72")}<span>${nom}</span></button>`).join("")}</div>`;
+    const rendre = () => {
+      const c = cfg[qui];
+      o.innerHTML = `
+        <div class="atelier-haut"><button class="btn sec mini" id="vAnn">Annuler</button><b>Nos vignettes</b><button class="btn corail mini" id="vOk">Enregistrer</button></div>
+        <div class="atelier-fonds">${Object.keys(NOMS).map((k) => `<button data-qui="${k}" class="${k === qui ? "a" : ""}">${NOMS[k]}</button>`).join("")}</div>
+        <div class="v-apercu">${svg(c)}</div>
+        <div class="v-reglages">
+          <h4>Peau</h4>${pastilles("peau", AV.peau)}
+          <h4>Cheveux</h4>${formes("cheveux", AV.cheveux)}${pastilles("cc", AV.cheveuxC)}
+          ${qui === "isao" ? "" : `<h4>Barbe</h4>${formes("barbe", AV.barbe)}`}
+          <h4>Lunettes</h4>${formes("lunettes", AV.lunettes)}
+          <h4>Haut</h4>${pastilles("haut", AV.haut)}
+          <h4>Accessoire</h4>${formes("acc", AV.acc)}
+        </div>`;
+      $("#vAnn", o).onclick = () => o.remove();
+      $("#vOk", o).onclick = () => {
+        window.AVATARS = cfg; localStorage.setItem("avatars", JSON.stringify(cfg)); localStorage.setItem("avatars-a-envoyer", "1");
+        o.remove(); envoyerAvatars(); rafraichir();
+      };
+      o.querySelectorAll("[data-qui]").forEach((b) => b.onclick = () => { qui = b.dataset.qui; rendre(); });
+      o.querySelectorAll("[data-k]").forEach((b) => b.onclick = () => {
+        cfg[qui][b.dataset.k] = b.dataset.v;
+        const y = $(".v-reglages", o).scrollTop; rendre(); $(".v-reglages", o).scrollTop = y;
+      });
+    };
     rendre();
   }
 

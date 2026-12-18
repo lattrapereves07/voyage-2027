@@ -17,6 +17,65 @@
   const etoileOeil = (x, y) => `<path d="M${x} ${y - 8} l2.4 5 l5.6 .8 l-4 3.9 l1 5.5 l-5 -2.6 l-5 2.6 l1 -5.5 l-4 -3.9 l5.6 -.8z" fill="${K.or}" stroke="${K.en}" stroke-width="1.2"/>`;
   const coeurOeil = (x, y) => `<path d="M${x} ${y + 7} l-7 -7 a4 4 0 0 1 7 -5 a4 4 0 0 1 7 5z" fill="${K.ro}"/>`;
   const c = (s) => `<g class="c">${s}</g>`; // couches de papier (chacune a une petite ombre)
+  const R0 = (n, f) => Array.from({ length: n }, (_, i) => f(i)).join("");
+
+  // ---- Vignettes composées par la famille (atelier « Nos vignettes »)
+  const AV = {
+    peau: ["#f6d7b8", "#f0c49a", "#d9a273", "#b07a4f", "#7a5034"],
+    cheveuxC: ["#2b1d18", "#5a3320", "#8a5a34", "#b8864f", "#e0b86a", "#c2552b", "#9a9590"],
+    haut: ["#1d5f7a", "#86b39c", "#2a9d6f", "#e86a5c", "#f2547d", "#f2b632", "#e0a93a", "#b8b3aa", "#f4ead2", "#6b4226"],
+    cheveux: { court: "Court", frange: "Frange", degarni: "Dégarni", milong: "Mi-long", long: "Long", boucles: "Bouclés", queue: "Queue", chignon: "Chignon", rase: "Ras" },
+    barbe: { non: "Aucune", courte: "Courte", longue: "Longue", moustache: "Moustache" },
+    lunettes: { non: "Aucune", rondes: "Rondes", carrees: "Carrées", soleil: "Soleil" },
+    acc: { non: "Rien", chapeau: "Chapeau", casquette: "Casquette", fleur: "Fleur", bandeau: "Bandeau" },
+    defauts: {
+      papa: { peau: "#f0c49a", cheveux: "court", cc: "#8a5a34", barbe: "non", lunettes: "non", haut: "#1d5f7a", acc: "non", taille: "adulte" },
+      maman: { peau: "#f0c49a", cheveux: "long", cc: "#5a3320", barbe: "non", lunettes: "non", haut: "#e86a5c", acc: "non", taille: "adulte" },
+      isao: { peau: "#f0c49a", cheveux: "frange", cc: "#8a5a34", barbe: "non", lunettes: "non", haut: "#f2b632", acc: "non", taille: "enfant" }
+    }
+  };
+  function avatarSVG(cfg) {
+    const g = cfg || {}, enf = g.taille === "enfant";
+    const cx = 50, cy = enf ? 46 : 40, r = enf ? 24 : 21, pe = g.peau || AV.peau[1], cc = g.cheveux === "rase" ? g.cc : (g.cc || AV.cheveuxC[2]);
+    let fond = "", devant = "";
+    const calotte = (ligne) => `<path d="M${cx - r - 1} ${cy + 4} A${r + 1} ${r + 1} 0 1 1 ${cx + r + 1} ${cy + 4} Q${cx + r * .7} ${cy - r * ligne} ${cx} ${cy - r * (ligne - .08)} Q${cx - r * .7} ${cy - r * ligne} ${cx - r - 1} ${cy + 4}z" fill="${cc}"/>`;
+    switch (g.cheveux) {
+      case "court": devant = calotte(.55); break;
+      case "frange": devant = `<path d="M${cx - r - 1} ${cy + 4} A${r + 1} ${r + 1} 0 1 1 ${cx + r + 1} ${cy + 4} L${cx + r - 2} ${cy - r * .2} q-6 -4 -10 2 q-6 -6 -12 0 q-6 -6 -12 0 q-4 -6 -10 -2z" fill="${cc}"/>`; break;
+      case "degarni": devant = `<path d="M${cx - r - 2} ${cy + 6} Q${cx - r - 4} ${cy - r * .6} ${cx - r * .45} ${cy - r * .85} Q${cx - r * .75} ${cy - r * .3} ${cx - r + 4} ${cy + 6}z M${cx + r + 2} ${cy + 6} Q${cx + r + 4} ${cy - r * .6} ${cx + r * .45} ${cy - r * .85} Q${cx + r * .75} ${cy - r * .3} ${cx + r - 4} ${cy + 6}z" fill="${cc}"/>`; break;
+      case "milong": fond = `<rect x="${cx - r - 4}" y="${cy - 6}" width="${2 * r + 8}" height="${r + 8}" rx="9" fill="${cc}"/>`; devant = calotte(.5); break;
+      case "long": fond = `<rect x="${cx - r - 5}" y="${cy - 6}" width="${2 * r + 10}" height="${r + 26}" rx="10" fill="${cc}"/>`; devant = calotte(.5); break;
+      case "boucles": {
+        const R = r + 6, n = 12;
+        fond = R0(n, (i) => { const a = Math.PI * (i / (n - 1)) * 1.25 - Math.PI * 1.125; return `<circle cx="${cx + Math.cos(a) * R}" cy="${cy + 4 + Math.sin(a) * R}" r="9" fill="${cc}"/>`; }) + `<circle cx="${cx - r}" cy="${cy + 16}" r="8" fill="${cc}"/><circle cx="${cx + r}" cy="${cy + 16}" r="8" fill="${cc}"/>`;
+        devant = R0(5, (i) => `<circle cx="${cx - r * .7 + i * r * .35}" cy="${cy - r * .62 - (i % 2) * 3}" r="7.5" fill="${cc}"/>`); break;
+      }
+      case "queue": fond = `<path d="M${cx + r - 4} ${cy - r * .5} q${r * .9} 4 ${r * .5} ${r + 8} q-6 -10 -10 -${r * .6}z" fill="${cc}"/>`; devant = calotte(.55); break;
+      case "chignon": fond = `<circle cx="${cx}" cy="${cy - r - 4}" r="10" fill="${cc}"/>`; devant = calotte(.55); break;
+      case "rase": devant = `<path d="M${cx - r} ${cy} A${r} ${r} 0 0 1 ${cx + r} ${cy} Q${cx} ${cy - r * .6} ${cx - r} ${cy}z" fill="${cc}" opacity=".45"/>`; break;
+    }
+    const corps = enf ? `<path d="M27 100 L32 74 Q50 67 68 74 L73 100z" fill="${g.haut}"/>` : `<path d="M20 100 L26 66 Q50 58 74 66 L80 100z" fill="${g.haut}"/>`;
+    const col = enf ? `<path d="M43 71 q7 4 14 0" stroke="rgba(0,0,0,.18)" stroke-width="3" fill="none"/>` : `<path d="M41 63 q9 6 18 0" stroke="rgba(0,0,0,.18)" stroke-width="3" fill="none"/>`;
+    const ye = cy + 3, bo = cy + 11;
+    let barbe = "";
+    if (g.barbe === "courte") barbe = `<path d="M${cx - r + 1} ${cy + 2} Q${cx - r + 3} ${cy + r + 2} ${cx} ${cy + r + 2} Q${cx + r - 3} ${cy + r + 2} ${cx + r - 1} ${cy + 2} Q${cx + r * .55} ${cy + r * .62} ${cx} ${cy + r * .62} Q${cx - r * .55} ${cy + r * .62} ${cx - r + 1} ${cy + 2}z" fill="${g.cc}" opacity=".6"/>`;
+    if (g.barbe === "longue") barbe = `<path d="M${cx - r + 1} ${cy + 2} Q${cx - r + 2} ${cy + r + 14} ${cx} ${cy + r + 16} Q${cx + r - 2} ${cy + r + 14} ${cx + r - 1} ${cy + 2} Q${cx + r * .55} ${cy + r * .62} ${cx} ${cy + r * .6} Q${cx - r * .55} ${cy + r * .62} ${cx - r + 1} ${cy + 2}z" fill="${g.cc}"/>`;
+    if (g.barbe === "moustache") barbe = `<path d="M${cx} ${bo - 3} q-7 -3 -11 2 q6 1 11 -1 q5 2 11 1 q-4 -5 -11 -2z" fill="${g.cc}"/>`;
+    const bouche = `<path d="M${cx - 8} ${bo} q8 8 16 0z" fill="${K.bl}" stroke="${K.en}" stroke-width="2.2" stroke-linejoin="round"/>`;
+    let lun = "";
+    if (g.lunettes === "rondes") lun = `<g fill="none" stroke="${K.en}" stroke-width="2"><circle cx="${cx - 8}" cy="${ye}" r="6"/><circle cx="${cx + 8}" cy="${ye}" r="6"/><path d="M${cx - 2} ${ye} h4"/></g>`;
+    if (g.lunettes === "carrees") lun = `<g fill="none" stroke="${K.en}" stroke-width="2"><rect x="${cx - 15}" y="${ye - 5}" width="12" height="10" rx="2"/><rect x="${cx + 3}" y="${ye - 5}" width="12" height="10" rx="2"/><path d="M${cx - 3} ${ye} h6"/></g>`;
+    if (g.lunettes === "soleil") lun = `<g fill="${K.en}"><rect x="${cx - 16}" y="${ye - 5}" width="13" height="10" rx="4"/><rect x="${cx + 3}" y="${ye - 5}" width="13" height="10" rx="4"/><path d="M${cx - 3} ${ye - 2} h6 v2 h-6z"/></g>`;
+    let acc = "";
+    if (g.acc === "chapeau") acc = `<ellipse cx="${cx}" cy="${cy - r * .55}" rx="${r + 12}" ry="6" fill="${K.mo}"/><path d="M${cx - r * .7} ${cy - r * .55} a${r * .7} ${r * .6} 0 0 1 ${r * 1.4} 0z" fill="${K.oc}"/><rect x="${cx - r * .7}" y="${cy - r * .75}" width="${r * 1.4}" height="4" fill="${K.co}"/>`;
+    if (g.acc === "casquette") acc = `<path d="M${cx - r} ${cy - r * .3} a${r} ${r * .85} 0 0 1 ${2 * r} 0z" fill="${K.ve}"/><path d="M${cx + r * .4} ${cy - r * .35} h${r * .9} a4 4 0 0 1 0 7 h-${r * .9}z" fill="${K.ve}"/>`;
+    if (g.acc === "fleur") acc = R0(5, (i) => `<circle cx="${cx + r * .78}" cy="${cy - r * .9}" r="5" fill="${K.ro}" transform="rotate(${i * 72} ${cx + r * .78} ${cy - r * .62})"/>`) + `<circle cx="${cx + r * .78}" cy="${cy - r * .62}" r="4.5" fill="${K.mo}"/>`;
+    if (g.acc === "bandeau") acc = `<path d="M${cx - r} ${cy - r * .4} Q${cx} ${cy - r * .75} ${cx + r} ${cy - r * .4} l0 6 Q${cx} ${cy - r * .55} ${cx - r} ${cy - r * .1}z" fill="${K.co}"/>`;
+    return c(fond + corps + col + `<circle cx="${cx - r}" cy="${cy + 4}" r="4.5" fill="${pe}"/><circle cx="${cx + r}" cy="${cy + 4}" r="4.5" fill="${pe}"/><circle cx="${cx}" cy="${cy}" r="${r}" fill="${pe}"/>` + barbe + devant + acc)
+      + yeux(cx, ye, 8) + joues(cx, ye + 6, 14) + bouche + lun;
+  }
+  const cfgAvatar = (k) => ({ ...AV.defauts[k], ...((window.AVATARS || {})[k] || {}) });
+  const NOMS = { papa: "Louis", maman: "Mathilde", isao: "Isao" };
 
   const dessins = {
     // ---- Humeurs d'Isao (visages ronds)
@@ -63,9 +122,9 @@
     oiseau: { nom: "Oiseau", svg: c(`<path d="M64 46 L96 30 L84 58z" fill="${K.te}"/><path d="M14 40 L2 46 L14 50z" fill="${K.mo}"/><rect x="36" y="76" width="4" height="14" fill="${K.oc}"/><rect x="50" y="76" width="4" height="14" fill="${K.oc}"/><circle cx="44" cy="50" r="30" fill="${K.ci}"/><path d="M40 56 a18 18 0 0 0 36 0z" fill="${K.te}"/>`) + `<circle cx="28" cy="42" r="3" fill="${K.en}"/>` + sourire(28, 50, 7) + `<circle cx="38" cy="52" r="3.4" fill="${K.co}" opacity=".75"/>` },
 
     // ---- Famille et voyage (petits personnages volontairement génériques)
-    papa: { nom: "Grand explorateur", svg: c(`<rect x="30" y="52" width="40" height="46" rx="18" fill="${K.te}"/><rect x="30" y="74" width="40" height="8" fill="${K.ci}"/><circle cx="50" cy="38" r="20" fill="${K.pe}"/><path d="M24 26 h52 l-8 -6 h-36z" fill="${K.mo}"/><path d="M34 20 a16 12 0 0 1 32 0z" fill="${K.oc}"/>`) + visage(50, 40, 7, .9) },
-    maman: { nom: "Exploratrice", svg: c(`<path d="M28 98 L36 54 H64 L72 98z" fill="${K.co}"/><circle cx="50" cy="38" r="20" fill="${K.pe}"/>${R(5, (i) => `<circle cx="72" cy="16" r="6" fill="${K.ro}" transform="rotate(${i * 72} 72 24)"/>`)}<circle cx="72" cy="24" r="5" fill="${K.mo}"/>`) + visage(50, 40, 7, .9) },
-    isao: { nom: "Petit explorateur", svg: c(`<rect x="34" y="62" width="32" height="34" rx="14" fill="${K.mo}"/><circle cx="50" cy="48" r="20" fill="${K.pe}"/><path d="M30 42 a20 18 0 0 1 40 0z" fill="${K.ve}"/><path d="M66 40 h14 a4 4 0 0 1 0 6 h-14z" fill="${K.ve}"/><circle cx="50" cy="24" r="4" fill="${K.vc}"/>`) + visage(50, 52, 7, .9) },
+    papa: { get nom() { return NOMS.papa; }, get svg() { return avatarSVG(cfgAvatar("papa")); } },
+    maman: { get nom() { return NOMS.maman; }, get svg() { return avatarSVG(cfgAvatar("maman")); } },
+    isao: { get nom() { return NOMS.isao; }, get svg() { return avatarSVG(cfgAvatar("isao")); } },
     avion: { nom: "Avion", svg: c(`<path d="M40 50 L22 84 H34 L62 50z" fill="${K.te}"/><path d="M40 50 L22 16 H34 L62 50z" fill="#2f7f9c"/><rect x="6" y="40" width="86" height="20" rx="10" fill="${K.bl}"/><path d="M6 44 L0 26 H10 L20 42z" fill="${K.co}"/>${R(4, (i) => `<circle cx="${36 + i * 12}" cy="48" r="3.4" fill="${K.ci}"/>`)}<path d="M80 40 a10 10 0 0 1 12 10 h-12z" fill="${K.ci}"/>`) },
     bateau: { nom: "Bateau", svg: c(`<path d="M50 6 L50 54 L86 54z" fill="${K.cr}"/><path d="M46 16 L46 54 L18 54z" fill="${K.or}"/><path d="M8 58 H92 L78 80 H22z" fill="${K.te}"/><circle cx="50" cy="69" r="5" fill="${K.mo}"/>`) },
     tricycle: { nom: "Tricycle", svg: c(`<rect x="8" y="22" width="52" height="8" rx="3" fill="${K.co}"/><rect x="12" y="30" width="44" height="40" rx="4" fill="${K.mo}"/><rect x="18" y="36" width="32" height="16" rx="3" fill="${K.ci}"/><path d="M56 56 H84 L90 70 H56z" fill="${K.te}"/><path d="M76 56 L82 36 H90" stroke="${K.en}" stroke-width="4" fill="none" stroke-linecap="round"/><circle cx="26" cy="76" r="12" fill="${K.en}"/><circle cx="26" cy="76" r="5" fill="${K.cr}"/><circle cx="80" cy="76" r="12" fill="${K.en}"/><circle cx="80" cy="76" r="5" fill="${K.cr}"/>`) },
@@ -104,6 +163,7 @@
       papier: { nom: "Papier", svg: '<rect width="300" height="200" fill="#fdf8ef"/>' }
     },
     // Onglets de la palette : [libellé (une gommette), liste]
+    avatar: avatarSVG, AV, cfgAvatar,
     palette: [
       ["d:soleil", ["d:soleil", "d:lune", "d:etoile", "d:nuage", "d:arcenciel", "d:palmier", "d:fleur", "d:arbre", "d:volcan", "d:ile", "d:vague", "d:coquillage"]],
       ["d:tortue", ["d:tortue", "d:poisson", "d:crabe", "d:dauphin", "d:pieuvre", "d:coq", "d:buffle", "d:chien", "d:chat", "d:papillon", "d:singe", "d:oiseau"]],

@@ -71,10 +71,11 @@
   <script src="js/gommettes.js"></script>
   <script src="js/carnet-commun.js"></script>
   <script>
-    document.getElementById("scene").innerHTML = GOMMETTES.rendre({ fond: "plage", items: [
+    const scene = () => document.getElementById("scene").innerHTML = GOMMETTES.rendre({ fond: "plage", items: [
       { e: "d:soleil", x: 256, y: 36, s: 1.1, r: 0 }, { e: "d:nuage", x: 150, y: 34, s: .8, r: 0 }, { e: "d:palmier", x: 44, y: 78, s: 1.8, r: -4 },
       { e: "d:bateau", x: 178, y: 92, s: 1, r: -4 }, { e: "d:papa", x: 104, y: 118, s: 1.3, r: -6 }, { e: "d:maman", x: 152, y: 122, s: 1.3, r: 4 },
       { e: "d:isao", x: 197, y: 134, s: 1.05, r: -3 }, { e: "d:tortue", x: 256, y: 146, s: 1, r: 8 }, { e: "d:sac", x: 52, y: 150, s: .8, r: 10 } ] });
+    scene();
     // Chez eux : jour du voyage, pays, heure locale (pas de ville, pas de position)
     const DEPART = "2026-12-27";
     const PAYS = { HK: ["🇭🇰", "à Hong Kong", "Asia/Hong_Kong"], PH: ["🇵🇭", "aux Philippines", "Asia/Manila"], VN: ["🇻🇳", "au Vietnam", "Asia/Ho_Chi_Minh"],
@@ -98,7 +99,11 @@
       el.innerHTML = h;
     }
     chezEux(); setInterval(chezEux, 30000);
-    CARNET.rest("situation?select=pays&id=eq.1").then((r) => { pays = r && r[0] && r[0].pays; chezEux(); }).catch(() => {});
+    const situation = CARNET.rest("situation?select=pays,avatars&id=eq.1").then((r) => {
+      const s = (r && r[0]) || {}; pays = s.pays;
+      if (s.avatars) { window.AVATARS = s.avatars; scene(); }
+      chezEux();
+    }).catch(() => {});
 
     // ---- Carte des étapes (positions arrondies, jamais d'adresse)
     let etapes = [];
@@ -180,7 +185,7 @@
       const main = document.getElementById("pages");
       async function charger() {
         try {
-          const posts = await CARNET.chargerPosts();
+          const [posts] = await Promise.all([CARNET.chargerPosts(), situation]);
           main.innerHTML = posts.length ? posts.map((p) => CARNET.rendrePost(p)).join("")
             : `<div class="vide">Le carnet attend sa première page… Le départ, c'est le 27 décembre ✈️</div>`;
           const photos = posts.reduce((n, p) => n + (p.medias || []).filter((m) => m.type === "photo").length, 0);
