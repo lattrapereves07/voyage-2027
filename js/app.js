@@ -810,14 +810,15 @@
       ${QUI_SAC.map(([q, nom]) => {
         const items = liste.filter((x) => x.qui === q);
         if (etape && !items.length) return "";
-        return `<section class="bloc sac-groupe"><h3>${av(q)}${nom}</h3>
+        const tous = items.length && items.every((x) => x[cle]);
+        return `<section class="bloc sac-groupe"><h3>${av(q)}${nom}${items.length ? `<button class="sac-tout" data-g="${q}" data-v="${tous ? 0 : 1}">${tous ? "Tout décocher" : "Tout cocher"}</button>` : ""}</h3>
           ${items.map((x) => `<div class="sac-ligne ${x[cle] ? "fait" : ""}"><label><input type="checkbox" data-c="${x.id}" ${x[cle] ? "checked" : ""}><span>${esc(x.t)}</span></label>
             <button class="sac-etoile ${x.ess ? "on" : ""}" data-e="${x.id}" aria-label="Essentiel">${x.ess ? "⭐" : "☆"}</button>${etape ? "" : `<button class="sac-sup" data-m="${x.id}" aria-label="Modifier">✏️</button>`}</div>
             ${_sacEdit === x.id ? `<form class="sac-ajout sac-modif" data-f="${x.id}"><input maxlength="80" value="${esc(x.t)}"><button aria-label="Enregistrer">✓</button><button type="button" class="sac-del" data-s="${x.id}">Supprimer</button></form>` : ""}`).join("")}
           ${etape ? "" : `<form class="sac-ajout" data-a="${q}"><input maxlength="80" placeholder="Ajouter…"><button aria-label="Ajouter">+</button></form>`}
         </section>`;
       }).join("") || `<p class="vide">Aucun ⭐</p>`}
-      ${n ? `<div class="rangee" style="justify-content:center;margin:1rem 0"><button class="btn sec" id="sacRaz">↺ Tout décocher</button></div>` : ""}`;
+      ${liste.length ? `<div class="rangee" style="justify-content:center;margin:1rem 0">${n < liste.length ? `<button class="btn sec" id="sacTout">✓ Tout cocher</button>` : ""}${n ? `<button class="btn sec" id="sacRaz">↺ Tout décocher</button>` : ""}</div>` : ""}`;
     const maj = (x, champs) => { Object.assign(x, champs, { m: Date.now() }); sauver(); ongletValise(z); sacSynchro(); };
     const trouve = (id) => etat.sac.find((y) => y.id === id);
     z.querySelectorAll("[data-mode]").forEach((b) => b.onclick = () => { _sacMode = b.dataset.mode; ongletValise(z); });
@@ -832,6 +833,9 @@
       sauver(); ongletValise(z); sacSynchro();
       const nf = z.querySelector(`[data-a="${f.dataset.a}"] input`); if (nf) nf.focus();
     });
+    const cocher = (items, v) => { const t = Date.now(); items.forEach((x) => { x[cle] = v; x.m = t; }); sauver(); ongletValise(z); sacSynchro(); };
+    z.querySelectorAll("[data-g]").forEach((b) => b.onclick = () => cocher(liste.filter((x) => x.qui === b.dataset.g), b.dataset.v === "1"));
+    const tt = $("#sacTout", z); if (tt) tt.onclick = () => cocher(liste, true);
     const raz = $("#sacRaz", z); if (raz) raz.onclick = () => {
       if (!confirm("Tout décocher ?")) return;
       const t = Date.now(); liste.forEach((x) => { x[cle] = false; x.m = t; }); sauver(); ongletValise(z); sacSynchro();
@@ -1040,7 +1044,7 @@
   };
 
   // ---------- Hors ligne ----------
-  const VERSION = "0.24.0";
+  const VERSION = "0.25.0";
   const majReseau = () => { $("#horsLigne").hidden = navigator.onLine; };
   window.addEventListener("online", majReseau); window.addEventListener("offline", majReseau); majReseau();
   if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
