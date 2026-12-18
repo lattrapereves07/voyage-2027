@@ -96,7 +96,8 @@ window.CARNET = (() => {
       <div class="pc-reactions">${window.CARNET_CFG.reactions.map((e) => `<button class="pc-reac ${compte[e] ? "a" : ""}" data-reac="${e}">${e}${compte[e] ? ` <b>${compte[e]}</b>` : ""}</button>`).join("")}</div>
       <div class="pc-coms">
         ${coms.map((c) => `<div class="pc-com"><b>${esc(c.nom)}</b> <span class="pc-quand">${esc(fmtQuand(c.created_at))}</span>${estFamille ? ` <button class="pc-sup" data-supcom="${esc(c.id)}" aria-label="Supprimer">✕</button>` : ""}<div>${esc(c.texte)}</div></div>`).join("")}
-        <form class="pc-form" data-form="${esc(p.id)}">
+        <button class="pc-ecrire" data-ecrire>💬 Écrire un mot</button>
+        <form class="pc-form" data-form="${esc(p.id)}" hidden>
           <input name="nom" placeholder="Ton prénom" maxlength="60" required>
           <textarea name="texte" placeholder="Ton message" maxlength="1000" rows="2" required></textarea>
           <button class="pc-envoyer">Envoyer 💌</button>
@@ -125,6 +126,7 @@ window.CARNET = (() => {
         apres && apres();
       } catch { alerteDouce(b, "Pas de réseau ?"); b.disabled = false; }
     });
+    conteneur.querySelectorAll("[data-ecrire]").forEach((b) => b.onclick = () => { const f = b.nextElementSibling; b.hidden = true; f.hidden = false; f.texte.focus(); });
     conteneur.querySelectorAll("form[data-form]").forEach((f) => f.onsubmit = async (e) => {
       e.preventDefault();
       const nom = f.nom.value.trim(), texte = f.texte.value.trim();
