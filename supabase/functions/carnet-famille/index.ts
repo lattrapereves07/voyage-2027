@@ -62,6 +62,20 @@ Deno.serve(async (req) => {
       return error ? json({ erreur: error.message }, 500) : json({ ok: true });
     }
 
+    case "sac": {
+      // Liste d'affaires partagée : fusion objet par objet, la modification la plus récente gagne
+      const propre = (x: any) => (x && /^[a-z0-9-]{1,40}$/i.test(String(x.id)) && ["tous", "papa", "maman", "isao"].includes(x.qui)) ? {
+        id: String(x.id), qui: x.qui, t: String(x.t || "").slice(0, 80), ess: !!x.ess, ok: !!x.ok, ok2: !!x.ok2, m: Number(x.m) || 0, ...(x.del ? { del: true } : {}),
+      } : null;
+      const recus = (Array.isArray(corps.items) ? corps.items.slice(0, 600) : []).map(propre).filter(Boolean) as any[];
+      const { data: ligne } = await db.from("sac").select("items").eq("id", 1).maybeSingle();
+      const tout = new Map<string, any>();
+      for (const x of [...((ligne?.items as any[]) || []), ...recus]) { const y = tout.get(x.id); if (!y || x.m > y.m) tout.set(x.id, x); }
+      const items = [...tout.values()];
+      const { error } = await db.from("sac").upsert({ id: 1, items, maj: new Date().toISOString() });
+      return error ? json({ erreur: error.message }, 500) : json({ items });
+    }
+
     case "preparer": {
       // Renvoie une URL d'envoi signée pour chaque fichier
       const fichiers = Array.isArray(corps.fichiers) ? corps.fichiers.slice(0, 20) : [];

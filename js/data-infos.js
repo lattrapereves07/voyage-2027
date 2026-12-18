@@ -86,3 +86,18 @@ window.VALISE_DEFAUT = [
   ["pharma", "🩹 Pharmacie", ["Sels de réhydratation", "Antimoustique", "Désinfectant", "Pansements", "Thermomètre"]]
 ].flatMap(([cat, nomCat, items]) => items.map((t, i) => ({ id: `v-${cat}-${i}`, cat, t })));
 window.VALISE_CATS = { elec: "🔌 Électricité", eau: "🌊 Eau et plage", nuit: "🌙 Nuit", isao: "🧸 Isao", malin: "🧰 Malin", pharma: "🩹 Pharmacie", autre: "✨ Autre" };
+
+// Liste d'affaires : [qui, objet, essentiel] — qui = tous / papa / maman / isao
+window.SAC_DEFAUT = [
+  ["tous", "Passeports", 1], ["tous", "Billets et réservations", 1], ["tous", "Cartes bancaires", 1], ["tous", "Argent liquide", 1],
+  ["tous", "Téléphones et chargeurs", 1], ["tous", "Batterie externe (en cabine)", 1], ["tous", "Adaptateur universel", 0], ["tous", "Petite multiprise USB", 0],
+  ["tous", "Câbles de rechange", 0], ["tous", "Trousse à pharmacie", 1], ["tous", "Antimoustique", 0], ["tous", "Crème solaire", 0],
+  ["tous", "Sels de réhydratation", 0], ["tous", "Thermomètre", 0], ["tous", "Pochettes étanches", 0], ["tous", "Dry bag", 0],
+  ["tous", "Masques de snorkeling", 0], ["tous", "Gourde filtrante", 0], ["tous", "Moustiquaire légère", 0], ["tous", "Ventilateur USB à pince", 0],
+  ["tous", "Lampe frontale", 0], ["tous", "Cadenas", 0], ["tous", "Sacs zip", 0], ["tous", "Corde à linge et pinces", 0], ["tous", "Couteau pliant (en soute)", 0],
+  ["papa", "Vêtements", 0], ["papa", "Maillot", 0], ["papa", "Lunettes de soleil", 0], ["papa", "Trousse de toilette", 0], ["papa", "Chaussures d'eau", 0],
+  ["maman", "Vêtements", 0], ["maman", "Maillot", 0], ["maman", "Lunettes de soleil", 0], ["maman", "Trousse de toilette", 0], ["maman", "Chaussures d'eau", 0],
+  ["isao", "Doudou", 1], ["isao", "Doudou de secours", 0], ["isao", "Porte-bébé dorsal", 1], ["isao", "Couches", 0], ["isao", "Lingettes", 0],
+  ["isao", "Vêtements", 0], ["isao", "Tee-shirt anti-UV", 0], ["isao", "Chapeau", 0], ["isao", "Maillot", 0], ["isao", "Veilleuse", 0],
+  ["isao", "Gobelet pliable", 0], ["isao", "Couverts", 0], ["isao", "Mini-jeux et gommettes", 0]
+].map(([qui, t, ess], i) => ({ id: `s-${i}`, qui, t, ess: !!ess, ok: false, ok2: false, m: 0 }));

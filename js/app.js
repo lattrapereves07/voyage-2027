@@ -30,6 +30,7 @@
     rappelsSupprimes: [],
     valise: window.VALISE_DEFAUT.map((v) => ({ ...v, ok: false })),
     valiseSupprimes: [],
+    sac: structuredClone(window.SAC_DEFAUT),
     son: true, // lecture audio des mots
     micro: true // exercices au micro (répéter, enregistrer une voix)
   });
@@ -42,6 +43,8 @@
       const ids = new Set(s.rappels.map((r) => r.id));
       d.rappels.forEach((r) => { if (!ids.has(r.id) && !(s.rappelsSupprimes || []).includes(r.id)) s.rappels.push(r); });
       if (s.valise) { const vids = new Set(s.valise.map((v) => v.id)); d.valise.forEach((v) => { if (!vids.has(v.id) && !(s.valiseSupprimes || []).includes(v.id)) s.valise.push(v); }); }
+      // Liste d'affaires (remplace « À emporter ») : on garde les objets ajoutés à la main
+      if (!s.sac) s.sac = [...d.sac, ...(s.valise || []).filter((v) => v.id.startsWith("u")).map((v) => ({ id: v.id, qui: v.cat === "isao" ? "isao" : "tous", t: v.t, ess: false, ok: false, ok2: false, m: Date.now() }))];
       return { ...d, ...s, taux: { ...d.taux, ...s.taux } };
     } catch { return defaut(); }
   }
@@ -762,38 +765,63 @@
   // ---------- Page Récap ----------
   function pageRecap() {
     $("#titre").textContent = "Récap";
-    const onglets = [["rappels", "À faire"], ["valise", "À emporter"], ["etapes", "Étapes"], ["pays", "Infos pays"], ["argent", "Argent"]];
+    const onglets = [["rappels", "À faire"], ["valise", "Nos affaires"], ["etapes", "Étapes"], ["pays", "Infos pays"], ["argent", "Argent"]];
     vue.innerHTML = `<div class="chips onglets">${onglets.map(([k, v]) => `<button class="chip ${k === ui.recapOnglet ? "actif" : ""}" data-o="${k}">${v}</button>`).join("")}</div><div id="zoneRecap"></div>`;
     vue.querySelectorAll("[data-o]").forEach((b) => b.onclick = () => { ui.recapOnglet = b.dataset.o; rendre(); });
+    if (ui.recapOnglet === "valise") sacSynchro($("#zoneRecap"));
     ({ rappels: ongletRappels, valise: ongletValise, etapes: ongletEtapes, pays: ongletPays, argent: ongletArgent })[ui.recapOnglet]($("#zoneRecap"));
   }
 
-  // ---------- À emporter ----------
+  // ---------- Nos affaires (partagées entre les téléphones) ----------
+  const QUI_SAC = [["tous", "Tout le monde"], ["papa", "Louis"], ["maman", "Mathilde"], ["isao", "Isao"]];
+  let _sacEnvoi = null, _sacMode = "grand";
+  function sacSynchro(zone) {
+    clearTimeout(_sacEnvoi);
+    _sacEnvoi = setTimeout(async () => {
+      const c = localStorage.getItem("carnet-code"); if (!c || !navigator.onLine) return;
+      try {
+        const r = await window.CARNET.famille(c, "sac", { items: etat.sac });
+        if (r && Array.isArray(r.items)) {
+          const avant = JSON.stringify(etat.sac); etat.sac = r.items; sauver();
+          if (zone && zone.isConnected && avant !== JSON.stringify(etat.sac) && !zone.contains(document.activeElement)) ongletValise(zone);
+        }
+      } catch { /* on réessaiera */ }
+    }, zone ? 300 : 1200);
+  }
   function ongletValise(z) {
-    const C = window.VALISE_CATS, v = etat.valise;
-    const n = v.filter((x) => x.ok).length;
-    const pct = v.length ? Math.round(100 * n / v.length) : 0;
-    const cats = Object.keys(C).filter((k) => v.some((x) => x.cat === k));
+    const vivants = etat.sac.filter((x) => !x.del), etape = _sacMode === "etape";
+    const liste = etape ? vivants.filter((x) => x.ess) : vivants, cle = etape ? "ok2" : "ok";
+    const n = liste.filter((x) => x[cle]).length, pct = liste.length ? Math.round(100 * n / liste.length) : 0;
+    const av = (q) => q === "tous" ? "" : `<svg viewBox="-4 -4 108 108" class="sac-av">${window.GOMMETTES.avatar(window.GOMMETTES.cfgAvatar(q))}</svg>`;
     z.innerHTML = `
-      <div class="valise-tete"><div><b>${n} / ${v.length}</b> dans le sac</div><div class="valise-jauge"><i style="width:${pct}%"></i></div></div>
-      ${cats.map((k) => `<section class="bloc valise-cat"><h3>${C[k]}</h3>
-        ${v.filter((x) => x.cat === k).map((x) => `<label class="rappel valise ${x.ok ? "fait" : ""}"><input type="checkbox" data-v="${x.id}" ${x.ok ? "checked" : ""}><span class="corps titre">${esc(x.t)}</span><button class="lien-mini" data-vsup="${x.id}" aria-label="Supprimer">✕</button></label>`).join("")}
-      </section>`).join("")}
-      <form class="bloc valise-ajout" id="vAjout"><h3>Ajouter un objet</h3>
-        <label class="champ">Objet<input name="t" maxlength="80" required placeholder="Ex. : doudou de secours"></label>
-        <label class="champ">Catégorie<select name="cat">${Object.entries(C).map(([k, l]) => `<option value="${k}">${l}</option>`).join("")}</select></label>
-        <div class="rangee"><button class="btn">Ajouter</button>${n ? `<button type="button" class="btn sec" id="vRaz">Tout décocher</button>` : ""}</div>
-      </form>`;
-    z.querySelectorAll("[data-v]").forEach((c) => c.onchange = () => { const x = v.find((y) => y.id === c.dataset.v); x.ok = c.checked; sauver(); ongletValise(z); });
-    z.querySelectorAll("[data-vsup]").forEach((b) => b.onclick = (e) => {
-      e.preventDefault(); const id = b.dataset.vsup;
-      etat.valise = v.filter((y) => y.id !== id); if (id.startsWith("v-")) etat.valiseSupprimes.push(id); sauver(); ongletValise(z);
+      <div class="seg sac-mode"><button data-mode="grand" class="${etape ? "" : "on"}">🧳 Grand départ</button><button data-mode="etape" class="${etape ? "on" : ""}">⭐ Départ d'étape</button></div>
+      <div class="valise-tete"><div><b>${n} / ${liste.length}</b></div><div class="valise-jauge"><i style="width:${pct}%"></i></div></div>
+      ${QUI_SAC.map(([q, nom]) => {
+        const items = liste.filter((x) => x.qui === q);
+        if (etape && !items.length) return "";
+        return `<section class="bloc sac-groupe"><h3>${av(q)}${nom}</h3>
+          ${items.map((x) => `<div class="sac-ligne ${x[cle] ? "fait" : ""}"><label><input type="checkbox" data-c="${x.id}" ${x[cle] ? "checked" : ""}><span>${esc(x.t)}</span></label>
+            <button class="sac-etoile ${x.ess ? "on" : ""}" data-e="${x.id}" aria-label="Essentiel">${x.ess ? "⭐" : "☆"}</button>${etape ? "" : `<button class="sac-sup" data-s="${x.id}" aria-label="Retirer">✕</button>`}</div>`).join("")}
+          ${etape ? "" : `<form class="sac-ajout" data-a="${q}"><input maxlength="80" placeholder="Ajouter…"><button aria-label="Ajouter">+</button></form>`}
+        </section>`;
+      }).join("") || `<p class="vide">Aucun ⭐</p>`}
+      ${n ? `<div class="rangee" style="justify-content:center;margin:1rem 0"><button class="btn sec" id="sacRaz">↺ Tout décocher</button></div>` : ""}`;
+    const maj = (x, champs) => { Object.assign(x, champs, { m: Date.now() }); sauver(); ongletValise(z); sacSynchro(); };
+    const trouve = (id) => etat.sac.find((y) => y.id === id);
+    z.querySelectorAll("[data-mode]").forEach((b) => b.onclick = () => { _sacMode = b.dataset.mode; ongletValise(z); });
+    z.querySelectorAll("[data-c]").forEach((c) => c.onchange = () => maj(trouve(c.dataset.c), { [cle]: c.checked }));
+    z.querySelectorAll("[data-e]").forEach((b) => b.onclick = () => { const x = trouve(b.dataset.e); maj(x, { ess: !x.ess }); });
+    z.querySelectorAll("[data-s]").forEach((b) => b.onclick = () => maj(trouve(b.dataset.s), { del: true }));
+    z.querySelectorAll("[data-a]").forEach((f) => f.onsubmit = (ev) => {
+      ev.preventDefault(); const t = f.querySelector("input").value.trim(); if (!t) return;
+      etat.sac.push({ id: "u" + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), qui: f.dataset.a, t, ess: false, ok: false, ok2: false, m: Date.now() });
+      sauver(); ongletValise(z); sacSynchro();
+      const nf = z.querySelector(`[data-a="${f.dataset.a}"] input`); if (nf) nf.focus();
     });
-    $("#vAjout", z).onsubmit = (e) => {
-      e.preventDefault(); const f = e.target, t = f.t.value.trim(); if (!t) return;
-      v.push({ id: "u" + Date.now().toString(36), cat: f.cat.value, t, ok: false }); sauver(); ongletValise(z); toast("Ajouté 🎒");
+    const raz = $("#sacRaz", z); if (raz) raz.onclick = () => {
+      if (!confirm("Tout décocher ?")) return;
+      const t = Date.now(); liste.forEach((x) => { x[cle] = false; x.m = t; }); sauver(); ongletValise(z); sacSynchro();
     };
-    const raz = $("#vRaz", z); if (raz) raz.onclick = () => { v.forEach((x) => x.ok = false); sauver(); ongletValise(z); };
   }
 
   const CATS_RAPPEL = { papiers: "📄 Papiers", sante: "🩺 Santé", logement: "🛏️ Logement", materiel: "🎒 Matériel", appli: "📱 Appli", transport: "🚌 Transport", autre: "✨ Autre" };
@@ -996,7 +1024,7 @@
   };
 
   // ---------- Hors ligne ----------
-  const VERSION = "0.21.0";
+  const VERSION = "0.22.0";
   const majReseau = () => { $("#horsLigne").hidden = navigator.onLine; };
   window.addEventListener("online", majReseau); window.addEventListener("offline", majReseau); majReseau();
   if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
