@@ -788,7 +788,12 @@
       try {
         const r = await window.CARNET.famille(c, "sac", { nom, items: etat[nom] });
         if (r && Array.isArray(r.items)) {
-          const avant = JSON.stringify(etat[nom]); etat[nom] = r.items; sauver();
+          // On garde ce qui a changé sur ce téléphone pendant l'envoi, et on le renverra
+          const avant = JSON.stringify(etat[nom]), local = etat[nom], serv = new Map(r.items.map((x) => [x.id, x]));
+          const neufs = local.filter((x) => { const y = serv.get(x.id); return !y || (x.m || 0) > (y.m || 0); });
+          neufs.forEach((x) => serv.set(x.id, x));
+          etat[nom] = [...serv.values()]; sauver();
+          if (neufs.length) listeSynchro(nom);
           const z = $("#zoneRecap");
           if (avant !== JSON.stringify(etat[nom]) && !(z && z.contains(document.activeElement)) && !document.querySelector("#overlay:not([hidden])")) rendre();
         }
@@ -797,7 +802,9 @@
   }
   const sacSynchro = (vite) => listeSynchro("sac", vite);
   window.addEventListener("online", () => { listeSynchro("sac", 1); listeSynchro("rappels", 1); });
-  setTimeout(() => { listeSynchro("sac", 1); listeSynchro("rappels", 1); }, 1500);
+  const tirer = () => { if (document.visibilityState === "visible") { listeSynchro("sac", 1); listeSynchro("rappels", 1); } };
+  setTimeout(tirer, 1500); setInterval(tirer, 15000);
+  document.addEventListener("visibilitychange", tirer);
 
   function ongletValise(z) {
     const vivants = etat.sac.filter((x) => !x.del), etape = _sacMode === "etape";
@@ -1044,10 +1051,19 @@
   };
 
   // ---------- Hors ligne ----------
-  const VERSION = "0.25.0";
+  const VERSION = "0.26.0";
   const majReseau = () => { $("#horsLigne").hidden = navigator.onLine; };
   window.addEventListener("online", majReseau); window.addEventListener("offline", majReseau); majReseau();
-  if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
+  if ("serviceWorker" in navigator) {
+    // Nouvelle version de l'appli : on recharge tout seul pour ne pas rester sur l'ancienne
+    const avaitSW = !!navigator.serviceWorker.controller;
+    const occupe = () => !!document.querySelector(".atelier, #overlay:not([hidden]), #verrou");
+    let aRecharger = false;
+    const recharger = () => { if (aRecharger && !occupe() && !window._recharge) { window._recharge = 1; location.reload(); } };
+    navigator.serviceWorker.addEventListener("controllerchange", () => { if (avaitSW) { aRecharger = true; recharger(); } });
+    document.addEventListener("visibilitychange", recharger); window.addEventListener("hashchange", recharger);
+    navigator.serviceWorker.register("sw.js").then((reg) => document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") reg.update().catch(() => {}); })).catch(() => {});
+  }
   // Demande au téléphone de ne jamais effacer nos données (photos, voix, carnet) pour faire de la place.
   if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
 
