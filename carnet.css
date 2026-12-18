@@ -133,3 +133,6 @@
 .hum-ligne button { flex: none; width: 64px; height: 64px; border: 0; border-radius: 14px; padding: 2px; background: var(--grain, none), #fff; box-shadow: 0 0 0 2px #fff, 1px 3px 6px -2px rgba(58,42,16,.3); }
 .hum-ligne button svg { width: 100%; height: 100%; display: block; }
 .hum-ligne button.a { background: var(--grain, none), #fde9b0; box-shadow: 0 0 0 2.5px #fff, 0 0 0 5px #10262e; }
+figure.pc-gommettes { background: #fff; padding: 0 0 .1rem; }
+.pc-gommettes figcaption { padding: .45rem .7rem .5rem; font-family: var(--main); font-size: 1.1rem; text-align: center; color: #3a2a10; background: #fff; }
+.gom-leg { display: block; width: 100%; margin: .2rem 0 .7rem; border: 0; box-shadow: inset 0 0 0 2px rgba(16,38,46,.13); border-radius: 10px; padding: .5rem .6rem; font: inherit; background: #fff; }

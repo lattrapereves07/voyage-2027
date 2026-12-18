@@ -302,7 +302,7 @@ window.CARNET_APP = (() => {
             ${e.voix && !enreg ? `<audio src="${e.voix.apercu}" controls style="height:36px;max-width:55%"></audio><button class="lien-mini" id="eVoixSup">effacer</button>` : ""}
           </div>
           <div style="margin-top:.8rem">
-            ${e.gommettes ? `<div class="pc-gommettes" style="transform:none">${window.GOMMETTES.rendre(e.gommettes)}</div>` : ""}
+            ${e.gommettes ? `<div class="pc-gommettes" style="transform:none">${window.GOMMETTES.rendre(e.gommettes)}</div><input id="eGomLeg" class="gom-leg" maxlength="140" placeholder="Petit mot" value="${esc(e.gommettes.legende || "")}">` : ""}
             <button class="btn sec" id="eGom">${e.gommettes ? "Modifier le dessin" : "Dessin à gommettes"}</button>
           </div>
         </section>
@@ -369,7 +369,7 @@ window.CARNET_APP = (() => {
       ["#eF", "#eCam", "#eCamV"].forEach((id) => { $(id, o).onchange = ajouter; });
       $("#eVoix", o).onclick = () => { garder(); voixIsao(e, rendre); };
       const vs = $("#eVoixSup", o); if (vs) vs.onclick = () => { garder(); e.voix = null; rendre(); };
-      $("#eGom", o).onclick = () => { garder(); atelierGommettes(e.gommettes, (sc) => { e.gommettes = sc && sc.items.length ? sc : null; rendre(); }); };
+      $("#eGom", o).onclick = () => { garder(); atelierGommettes(e.gommettes, (sc) => { e.gommettes = sc && sc.items.length ? { ...sc, legende: e.gommettes && e.gommettes.legende } : null; rendre(); }); };
       $("#eOk", o).onclick = async () => {
         garder();
         if (!e.titre && !e.texte && !e.fichiers.length && !e.gommettes && !e.voix && !e.isao.length) { A().toast("La page est vide"); return; }
@@ -391,6 +391,7 @@ window.CARNET_APP = (() => {
       const g = (id) => { const el = $(id, o); return el ? el.value : null; };
       o.querySelectorAll("[data-leg]").forEach((i) => { const f = e.fichiers[+i.dataset.leg]; if (f) f.legende = i.value; });
       e.titre = g("#eT") ?? e.titre; e.jour = g("#eJ") || e.jour; e.texte = g("#eX") ?? e.texte;
+      const gl = g("#eGomLeg"); if (gl !== null && e.gommettes) e.gommettes.legende = gl.trim() || undefined;
       const tp = g("#eTp"); if (tp !== null) e.temp = tp.trim() === "" || isNaN(+tp.replace(",", ".")) ? null : Math.round(+tp.replace(",", "."));
     };
     rendre();

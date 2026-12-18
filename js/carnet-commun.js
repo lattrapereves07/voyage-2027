@@ -63,7 +63,7 @@ window.CARNET = (() => {
       ${p.texte ? `<div class="pc-texte">${texteEnParagraphes(p.texte)}</div>` : ""}
       ${medias ? `<div class="pc-medias n${Math.min((p.medias || []).filter((m) => m.type !== "audio").length, 3)}">${medias}</div>` : ""}
       ${voix}
-      ${p.gommettes && p.gommettes.items && p.gommettes.items.length ? `<div class="pc-gommettes">${window.GOMMETTES.rendre(p.gommettes)}</div>` : ""}
+      ${p.gommettes && p.gommettes.items && p.gommettes.items.length ? `<figure class="pc-gommettes">${window.GOMMETTES.rendre(p.gommettes)}${p.gommettes.legende ? `<figcaption>${esc(p.gommettes.legende)}</figcaption>` : ""}</figure>` : ""}
       ${(p.isao || []).some((h) => window.GOMMETTES && window.GOMMETTES.estHumeur(h)) ? `<div class="pc-humeurs">${p.isao.filter((h) => window.GOMMETTES.estHumeur(h)).map((h) => `<span class="pc-hum2" title="${esc(window.GOMMETTES.EMOTIONS[h.split(":")[2]].nom)}"><svg viewBox="-4 -4 108 108">${window.GOMMETTES.humeurSVG(h)}</svg></span>`).join("")}</div>` : ""}
       ${(p.isao || []).filter((h) => !h.startsWith("h:")).length ? `<div class="pc-isao"><span class="pc-isao-lib">Isao se sent</span><span class="pc-isao-em">${p.isao.filter((h) => !h.startsWith("h:")).map((h) => window.GOMMETTES && window.GOMMETTES.estDessin(h) ? `<span class="pc-hum" title="${esc(window.GOMMETTES.dessins[h.slice(2)].nom)}">${window.GOMMETTES.mini(h)}</span>` : esc(h)).join(" ")}</span></div>` : ""}
       ${enAttente ? "" : `

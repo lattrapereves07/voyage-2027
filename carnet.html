@@ -63,7 +63,7 @@
     <div class="titre"><h1>Les trois explorateurs</h1><p>Isao, Mathilde et Louis partent découvrir le monde</p></div>
     <div class="chez-eux" id="chezEux"></div>
     <div class="stats" id="stats"></div>
-    <div class="actions-proches"><button id="btnCarte" hidden>🗺️ La carte de nos étapes</button><button id="btnNotif" hidden>🔔 Me prévenir des nouvelles pages</button></div>
+    <div class="actions-proches"><button id="btnCarte" hidden>🗺️ La carte de nos étapes</button><button id="btnNotif" hidden>🔔 Me prévenir quand un nouvel article est publié</button></div>
     <p class="notif-aide" id="notifAide" hidden></p>
   </header>
   <main id="pages"><div class="charge">On ouvre le carnet…</div></main>
@@ -176,7 +176,7 @@
       });
       const etat = async () => {
         const sub = await reg.pushManager.getSubscription();
-        btn.classList.toggle("on", !!sub); btn.textContent = sub ? "🔕 Ne plus être prévenu" : "🔔 Me prévenir des nouvelles pages"; btn.hidden = false;
+        btn.classList.toggle("on", !!sub); btn.textContent = sub ? "🔕 Ne plus être prévenu" : "🔔 Me prévenir quand un nouvel article est publié"; btn.hidden = false;
         return sub;
       };
       await etat();
