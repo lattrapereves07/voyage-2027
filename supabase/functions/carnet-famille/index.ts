@@ -39,10 +39,12 @@ Deno.serve(async (req) => {
       return json({ ok: true });
 
     case "pays": {
-      // Pays actuel affiché aux proches (pays seulement, jamais la ville ni la position)
+      // Lieu actuel affiché aux proches
       const pays = corps.pays ? String(corps.pays).toUpperCase() : null;
       if (pays !== null && !/^[A-Z]{2}$/.test(pays)) return json({ erreur: "Pays invalide" }, 400);
-      const { error } = await db.from("situation").upsert({ id: 1, pays, maj: new Date().toISOString() });
+      // Lieu réglé à la main dans l'appli : ville + position arrondie (~1 km), jamais l'adresse
+      const { error } = await db.from("situation").upsert({ id: 1, pays, ville: pays ? texte(corps.ville, 120) : null,
+        lat: pays ? nombre(corps.lat, -90, 90) : null, lon: pays ? nombre(corps.lon, -180, 180) : null, maj: new Date().toISOString() });
       return error ? json({ erreur: error.message }, 500) : json({ ok: true });
     }
 

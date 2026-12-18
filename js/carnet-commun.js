@@ -57,8 +57,7 @@ window.CARNET = (() => {
     const coms = (p.commentaires || []).slice().sort((a, b) => a.created_at.localeCompare(b.created_at));
     return `<article class="page-carnet" data-post="${esc(p.id || "")}">
       <div class="pc-date">${esc(fmtJour(p.jour))}${(p.ville || p.lieu) ? ` · 📍 ${esc(p.ville || p.lieu)}${p.pays ? " " + DRAPEAUX(p.pays) : ""}` : ""}</div>
-      ${p.meteo || p.temp != null ? `<div class="pc-meteo"><i>Ce jour-là</i>${p.meteo && METEO[p.meteo] ? `<span>${METEO[p.meteo][0]} ${METEO[p.meteo][1]}</span>` : ""}${p.temp != null ? `<span>${Math.round(p.temp)} °C</span>` : ""}</div>` : ""}
-      ${p.tz ? `<div class="pc-meteo"><i>Maintenant</i><span>🕐 <b data-heure-tz="${esc(p.tz)}">${heureA(p.tz)}</b></span>${p.lat != null ? `<span data-mnow="${p.lat},${p.lon}" hidden></span>` : ""}</div>` : ""}
+      ${p.meteo || p.temp != null ? `<div class="pc-meteo"><i>Météo du jour</i>${p.meteo && METEO[p.meteo] ? `<span>${METEO[p.meteo][0]} ${METEO[p.meteo][1]}</span>` : ""}${p.temp != null ? `<span>${Math.round(p.temp)} °C</span>` : ""}</div>` : ""}
       ${p.titre ? `<h2 class="pc-titre">${esc(p.titre)}</h2>` : ""}
       <div class="pc-auteur">par ${esc(p.auteur)}${enAttente ? ' · <span class="pc-attente">⏳ en attente de réseau</span>' : ""}</div>
       ${p.texte ? `<div class="pc-texte">${texteEnParagraphes(p.texte)}</div>` : ""}

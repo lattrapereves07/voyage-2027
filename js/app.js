@@ -225,15 +225,18 @@
     const hk = window.LIEUX["Hong Kong"];
     return { nom: "Hong Kong", lat: hk[0], lon: hk[1], cc: "HK", auto: true, avant: true };
   }
-  // Page des proches : on partage seulement le pays (jamais la ville ni la position)
+  // Page des proches : « On est à… » réglé à la main (ville + position arrondie à ~1 km). Sinon, c'est la dernière page du carnet qui compte.
   let _envoiPays = false;
   function synchroPays() {
     const c = localStorage.getItem("carnet-code"); if (!c || _envoiPays || !navigator.onLine) return;
-    const v = ici(), pays = v.avant || v.cc === "FR" ? "" : v.cc;
-    if (localStorage.getItem("pays-publie") === pays) return;
+    const v = etat.ici, r = (x) => Math.round(x * 100) / 100;
+    const d = v && v.cc !== "FR" ? { pays: v.cc, ville: v.nom && v.nom !== (window.PAYS[v.cc] || {}).nom ? v.nom : null, lat: v.lat != null ? r(v.lat) : null, lon: v.lon != null ? r(v.lon) : null }
+      : { pays: null, ville: null, lat: null, lon: null };
+    const cle = JSON.stringify(d);
+    if (localStorage.getItem("ici-publie") === cle) return;
     _envoiPays = true;
-    window.CARNET.famille(c, "pays", { pays: pays || null })
-      .then(() => localStorage.setItem("pays-publie", pays)).catch(() => {}).finally(() => { _envoiPays = false; });
+    window.CARNET.famille(c, "pays", d)
+      .then(() => localStorage.setItem("ici-publie", cle)).catch(() => {}).finally(() => { _envoiPays = false; });
   }
   window.addEventListener("online", () => synchroPays());
   function deviseActuelle() {
@@ -981,7 +984,7 @@
   };
 
   // ---------- Hors ligne ----------
-  const VERSION = "0.18.0";
+  const VERSION = "0.19.0";
   const majReseau = () => { $("#horsLigne").hidden = navigator.onLine; };
   window.addEventListener("online", majReseau); window.addEventListener("offline", majReseau); majReseau();
   if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
