@@ -29,7 +29,7 @@
     .titre p { font: 1.2rem/1.2 var(--main); margin: .25rem 0 0; opacity: .95; }
     main { max-width: 640px; margin: 0 auto; padding: 0 .9rem 3rem; }
     .vide, .charge { text-align: center; font-family: var(--main); font-size: 1.3rem; color: #7b5a36; padding: 2rem 1rem; }
-    .stats { display: flex; justify-content: center; gap: .7rem; flex-wrap: wrap; margin: 1.6rem 0 .4rem; }
+    .stats { display: flex; justify-content: center; gap: .7rem; flex-wrap: wrap; margin: 0 auto 2.5rem; padding: 0 .9rem; max-width: 640px; }
     .stats span { background: var(--grain), #fff; border-radius: 10px; padding: .3rem .8rem; font-family: var(--main); font-size: 1.1rem;
       box-shadow: 0 0 0 2.5px #fff, 1px 4px 8px -3px rgba(58,42,16,.3); }
     .stats span:nth-child(odd) { transform: rotate(-2deg); background: var(--grain), #fff3c4; } .stats span:nth-child(even) { transform: rotate(1.5deg); background: var(--grain), #d6f2ec; }
@@ -101,6 +101,7 @@
     <p class="notif-aide" id="notifAide" hidden></p>
   </header>
   <main id="pages"><div class="charge">On ouvre le carnet…</div></main>
+  <div class="stats" id="stats"></div>
   <script src="js/config.js"></script>
   <script src="js/gommettes.js"></script>
   <script src="js/carnet-commun.js"></script>
@@ -259,6 +260,10 @@
         chaps = CARNET.chapitres(posts);
         if (posts.length) afficher();
         else main.innerHTML = `<div class="vide">Le carnet attend son premier article… Le départ, c'est le 27 décembre ✈️</div>`;
+        const photos = posts.reduce((n, p) => n + (p.medias || []).filter((m) => m.type === "photo").length, 0);
+        const lieux = new Set(posts.map((p) => p.lieu).filter(Boolean)).size;
+        document.getElementById("stats").innerHTML = posts.length
+          ? `<span>📖 ${posts.length} article${posts.length > 1 ? "s" : ""}</span><span>📍 ${lieux} lieu${lieux > 1 ? "x" : ""}</span><span>📷 ${photos} photo${photos > 1 ? "s" : ""}</span>` : "";
         etapes = posts.filter((p) => p.lat != null && p.lon != null);
         dernier = etapes.slice().sort((x, y) => new Date(y.created_at) - new Date(x.created_at))[0] || null; chezEux();
         document.getElementById("btnCarte").hidden = !etapes.length;
