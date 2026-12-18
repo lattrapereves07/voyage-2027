@@ -352,7 +352,7 @@
         ${mr ? mr.res.map(([k, t]) => `<span>🌊 ${k === "haute" ? "haute" : "basse"} ${hh(t)}</span>`).join("") : ""}
         ${mr && mr.vagues != null ? `<span>vagues ${mr.vagues.toFixed(1).replace(".", ",")} m</span>` : ""}
       </div>
-      <p class="petit">${esc(d.lieu)}${l.avant ? " (avant le départ)" : ""} · mis à jour ${quand}${mr ? " · marées estimées, à vérifier sur place" : ""}</p>`;
+      <p class="petit">${esc(d.lieu)}${l.avant ? " (avant le départ)" : ""} · mis à jour ${quand}</p>`;
   }
 
   function pageAccueil() {
@@ -446,7 +446,7 @@
   function choisirIci() {
     const L = window.LIEUX, P = window.PAYS;
     let pays = (etat.ici || ici()).cc;
-    feuille(`<h2>On est où ?</h2><p class="petit">Ça règle l'accueil : heure, monnaie, météo, et la langue proposée.</p>
+    feuille(`<h2>On est où ?</h2>
       <div class="chips" id="iciPays">${Object.entries(P).map(([k, v]) => `<button class="chip" data-p="${k}">${v.drapeau} ${esc(v.nom.split(" (")[0])}</button>`).join("")}</div>
       <div id="iciVilles"></div>
       <div class="rangee"><button class="btn" id="iciGps">📍 Me localiser</button><button class="btn sec" id="iciAuto">Selon nos étapes</button></div>`, (o) => {
@@ -475,7 +475,7 @@
 
   function personnaliserAccueil() {
     const st = ordreAccueil();
-    feuille(`<h2>Mon accueil</h2><p class="petit">Réglage propre à ce téléphone. Monte, descends, masque ce que tu veux.</p><div id="persoListe"></div>
+    feuille(`<h2>Mon accueil</h2><div id="persoListe"></div>
       <div class="rangee"><button class="btn" id="persoOk">C'est bon</button><button class="btn sec" id="persoRaz">Ordre d'origine</button></div>`, (o) => {
     const dessiner = () => {
       $("#persoListe", o).innerHTML = st.ordre.map((k, i) => `<div class="perso-ligne ${st.caches.includes(k) ? "masque" : ""}">
@@ -497,20 +497,19 @@
     const L = window.LANGUES, lang = etat.langue, Lg = L[lang];
     $("#titre").textContent = "Langues";
     const ACTIONS = [
-      ["apprendre", "📚", "Apprendre", "Les mots par thème, une carte à la fois", "#ffe3a8"],
-      ["quiz", "❓", "Me tester", "Un petit quiz de 10 questions", "#d6f2ec"],
-      ["isao", "🧒", "Jeu d'Isao", "Des images à toucher pour les petits", "#ffe0e8"],
-      ["montrer", "🙋", "Montrer à quelqu'un", "La phrase en très grand, à montrer", "#e3ecff"]
+      ["apprendre", "📚", "Apprendre", "", "#ffe3a8"],
+      ["quiz", "❓", "Me tester", "", "#d6f2ec"],
+      ["isao", "🧒", "Jeu d'Isao", "", "#ffe0e8"],
+      ["montrer", "🙋", "Montrer à quelqu'un", "", "#e3ecff"]
     ];
     const transports = !etat.son && !etat.micro;
     if (!ui.langMode) {
       vue.innerHTML = `
         <section class="langue-carte"><span class="dr">${Lg.drapeau}</span><div><small>J'apprends le</small><b>${esc(Lg.nom.split(" (")[0])}</b></div><button class="chg" id="lgChg">Changer</button></section>
         <button class="cherche-l" id="lgCh">🔎 Chercher un mot ou une phrase…</button>
-        <div class="actions-l">${ACTIONS.map(([k, ic, t, d, c]) => `<button class="act" data-mode="${k}" style="--c:${c}"><span class="ic">${ic}</span><span class="tx"><b>${t}</b><span>${d}</span></span><span class="fl">›</span></button>`).join("")}</div>
+        <div class="actions-l">${ACTIONS.map(([k, ic, t, d, c]) => `<button class="act" data-mode="${k}" style="--c:${c}"><span class="ic">${ic}</span><span class="tx"><b>${t}</b>${d ? `<span>${d}</span>` : ""}</span><span class="fl">›</span></button>`).join("")}</div>
         <section class="mode-l"><small>Où es-tu ?</small>
-          <div class="seg"><button data-tr="0" class="${transports ? "" : "on"}">🔊 Normal</button><button data-tr="1" class="${transports ? "on" : ""}">🤫 Transports</button></div>
-          <p>${transports ? "Transports : ni son ni micro, tout est écrit (avec la prononciation)." : "Normal : on entend les mots et on peut répéter au micro."}</p></section>`;
+          <div class="seg"><button data-tr="0" class="${transports ? "" : "on"}">🔊 Normal</button><button data-tr="1" class="${transports ? "on" : ""}">🤫 Transports</button></div></section>`;
       $("#lgChg").onclick = choisirLangue;
       $("#lgCh").onclick = () => { ui.langMode = "chercher"; ui.chQ = ""; rendre(); };
       vue.querySelectorAll("[data-mode]").forEach((b) => b.onclick = () => { ui.langMode = b.dataset.mode; ui.cat = null; ui.quiz = null; ui.index = 0; rendre(); window.scrollTo(0, 0); });
@@ -651,7 +650,7 @@
       ui.chQ = inp.value;
       const langs = portee === "toutes" ? Object.keys(L) : [lang];
       const r = chercher(inp.value, langs);
-      if (norm(inp.value).length < 2) { out.innerHTML = `<p class="vide">Tape au moins 2 lettres. Ça marche sans réseau, sans accents, et avec une petite faute de frappe.</p>`; return; }
+      if (norm(inp.value).length < 2) { out.innerHTML = ""; return; }
       if (!r.length) { out.innerHTML = `<p class="vide">Rien trouvé pour « ${esc(inp.value)} ». Essaie un mot plus simple ou un synonyme 🤔</p>`; return; }
       out.innerHTML = r.map((m) => `<section class="bloc resultat"><div class="res-tete"><span class="em">${m.e}</span><span class="fr">${esc(m.fr)}</span></div>
         ${langs.filter((l) => m[l]).map((l) => `<div class="res-ligne" data-m="${m.id}" data-l="${l}">${langs.length > 1 ? `<span class="dr">${L[l].drapeau}</span>` : ""}<span class="txt"><b>${esc(m[l].t)}</b><span class="petit">« ${esc(m[l].ph)} »${m[l].jp ? " · " + esc(m[l].jp) : ""}</span></span>
@@ -737,8 +736,7 @@
   }
 
   function modeMontrer(zone, lang) {
-    zone.innerHTML = `<p class="petit">Sans son : touche une phrase, elle s'affiche en grand pour la montrer à quelqu'un.</p>
-      ${window.CATEGORIES.map((c) => {
+    zone.innerHTML = `      ${window.CATEGORIES.map((c) => {
         const ms = motsDe(lang, c.id); if (!ms.length || c.id === "nombres") return "";
         return `<section class="bloc"><h3>${c.emoji} ${esc(c.nom)}</h3><ul class="liste-mots">${ms.map((m) => `
           <li data-m="${m.id}"><span class="em">${m.e}</span><span class="txt"><b>${esc(m[lang].t)}</b><span class="petit">${esc(m.fr)}</span></span></li>`).join("")}</ul></section>`;
@@ -813,8 +811,7 @@
     zone.innerHTML = `
       <section class="bloc"><div class="rangee" style="justify-content:space-between"><h3 style="margin:0">À faire (${afaire.length})</h3><button class="btn mini" id="ajR">+ Ajouter</button></div>
         ${afaire.map(rappelHTML).join("") || "<p>Rien 🎉</p>"}</section>
-      ${faits.length ? `<section class="bloc"><details><summary>Fait (${faits.length})</summary>${faits.map(rappelHTML).join("")}</details></section>` : ""}
-      <p class="petit">Les rappels s'affichent dans l'appli (badges et accueil). Une vraie notification sur le téléphone, sans serveur, n'est pas fiable : je préfère être franc.</p>`;
+      ${faits.length ? `<section class="bloc"><details><summary>Fait (${faits.length})</summary>${faits.map(rappelHTML).join("")}</details></section>` : ""}`;
     $("#ajR").onclick = () => editerRappel(null);
     brancherRappels();
   }
@@ -929,11 +926,9 @@
     zone.innerHTML = `<section class="bloc"><h3>Convertisseur</h3>
       <div class="conv-ligne"><input id="cEur" inputmode="decimal" value="10"><span>EUR</span></div>
       ${devises.map((d) => `<div class="conv-ligne"><input data-d="${d}" inputmode="decimal"><span>${(DEVISES[d] || [""])[0]} ${d}</span></div>`).join("")}
-      <div class="chips" style="margin:.4rem 0 0">${[1, 5, 10, 20, 50, 100].map((v) => `<button class="chip" data-vite="${v}">${v} €</button>`).join("")}</div>
-      <p class="petit">Tape un montant dans n'importe quelle case.</p></section>
+      <div class="chips" style="margin:.4rem 0 0">${[1, 5, 10, 20, 50, 100].map((v) => `<button class="chip" data-vite="${v}">${v} €</button>`).join("")}</div></section>
       <section class="bloc"><details><summary>Taux utilisés (1 € = …)</summary>
       ${devises.map((d) => `<label class="champ">${d}<input data-t="${d}" inputmode="decimal" value="${etat.taux[d]}"></label>`).join("")}
-      <p class="petit">Taux approximatifs (déc. 2026), à corriger si besoin. Ils restent enregistrés sur le téléphone.</p>
       <button class="btn sec mini" id="tauxRaz">Remettre les taux de départ</button></details></section>`;
     const eur = $("#cEur"), champs = zone.querySelectorAll("[data-d]");
     const num = (v) => parseFloat(String(v).replace(/\s/g, "").replace(",", ".")) || 0;
@@ -965,10 +960,8 @@
       return `<li><span class="em">${v.drapeau}</span><span class="txt"><b>${esc(v.nom)}</b><span class="petit">${voix ? "Voix : " + esc(voix.name) : "Aucune voix installée"} · ${cles.filter((c) => c.startsWith(k + ":")).length} enregistrement(s)</span></span></li>`;
     }).join("");
     feuille(`<h2>Réglages</h2>
-      <section class="bloc"><h3>Voix</h3><ul class="liste-mots">${lignes}</ul>
-      <p class="petit">Pour avoir le son sans connexion : Paramètres Android › Accessibilité ou Système › Synthèse vocale › Moteur Google › Installer les données vocales (vietnamien, cantonais, filipino).</p></section>
+      <section class="bloc"><h3>Voix</h3><ul class="liste-mots">${lignes}</ul></section>
       <section class="bloc"><h3>Sauvegarde</h3>
-      <p class="petit">Tes données restent sur ce téléphone. Exporte de temps en temps, et pour copier vers le téléphone de Mathilde.</p>
       <div class="rangee"><button class="btn" id="exp">Exporter</button><label class="btn sec">Importer<input type="file" id="imp" accept="application/json" hidden></label></div></section>
       <section class="bloc"><h3>Appli</h3><p class="petit">Version ${VERSION}. Pour l'installer : menu ⋮ de Chrome › « Ajouter à l'écran d'accueil ».</p>
       <button class="lien-mini" id="raz">Tout remettre à zéro</button></section>
@@ -988,7 +981,7 @@
   };
 
   // ---------- Hors ligne ----------
-  const VERSION = "0.16.0";
+  const VERSION = "0.17.0";
   const majReseau = () => { $("#horsLigne").hidden = navigator.onLine; };
   window.addEventListener("online", majReseau); window.addEventListener("offline", majReseau); majReseau();
   if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});

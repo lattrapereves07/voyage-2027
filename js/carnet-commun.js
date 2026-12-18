@@ -72,7 +72,7 @@ window.CARNET = (() => {
         ${coms.map((c) => `<div class="pc-com"><b>${esc(c.nom)}</b> <span class="pc-quand">${esc(fmtQuand(c.created_at))}</span>${estFamille ? ` <button class="pc-sup" data-supcom="${esc(c.id)}" aria-label="Supprimer">✕</button>` : ""}<div>${esc(c.texte)}</div></div>`).join("")}
         <form class="pc-form" data-form="${esc(p.id)}">
           <input name="nom" placeholder="Ton prénom" maxlength="60" required>
-          <textarea name="texte" placeholder="Un petit mot pour les explorateurs…" maxlength="1000" rows="2" required></textarea>
+          <textarea name="texte" placeholder="Ton message" maxlength="1000" rows="2" required></textarea>
           <button class="pc-envoyer">Envoyer 💌</button>
         </form>
       </div>`}

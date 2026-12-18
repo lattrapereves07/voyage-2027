@@ -287,16 +287,14 @@ window.CARNET_APP = (() => {
         <section class="bloc"><h3>Photos & vidéos</h3>
           <div class="miniatures" id="eMin">${e.fichiers.map((f, i) => `<div class="vign-l"><div class="vign">${f.genre === "video" ? "🎬" : `<img src="${f.apercu}">`}<button data-supf="${i}">✕</button></div><input data-leg="${i}" maxlength="80" placeholder="Légende" value="${esc(f.legende || "")}"></div>`).join("")}</div>
           ${e.occupe ? `<p class="petit">Compression en cours… ${e.progres || ""} Garde l'écran allumé.</p>` : ""}
-          <label class="btn sec" style="display:inline-block">+ Ajouter<input type="file" id="eF" accept="image/*,video/*" multiple hidden></label>
-          <p class="petit">Les photos et vidéos sont allégées automatiquement avant l'envoi.</p>
+          <div class="rangee"><label class="btn sec">📷 Photo<input type="file" id="eCam" accept="image/*" capture="environment" hidden></label><label class="btn sec">🎥 Vidéo<input type="file" id="eCamV" accept="video/*" capture="environment" hidden></label><label class="btn sec">+ Galerie<input type="file" id="eF" accept="image/*,video/*" multiple hidden></label></div>
         </section>
 
         <section class="bloc" style="background:#eefaf7"><h3>Le coin d'Isao</h3>
-          <p class="petit">Comment tu te sens, Isao ? (jusqu'à 3)</p>
           <div class="humeurs">${HUMEURS.map((h) => `<button data-hum="${h}" class="${e.isao.includes(h) ? "a" : ""}" aria-label="${esc(window.GOMMETTES.dessins[h.slice(2)].nom)}">${window.GOMMETTES.mini(h)}</button>`).join("")}</div>
           <div class="rangee" style="margin-top:.8rem">
             <button class="son ${enreg ? "enreg" : ""}" id="eVoix">${enreg ? "⏹" : "🎙️"}</button>
-            <span class="petit">${enreg ? "J'écoute Isao…" : e.voix ? "Voix d'Isao enregistrée" : "Un petit mot d'Isao ?"}</span>
+            <span class="petit">${enreg ? "J'écoute Isao…" : e.voix ? "" : "Voix d'Isao"}</span>
             ${e.voix && !enreg ? `<audio src="${e.voix.apercu}" controls style="height:36px;max-width:55%"></audio><button class="lien-mini" id="eVoixSup">effacer</button>` : ""}
           </div>
           <div style="margin-top:.8rem">
@@ -346,7 +344,7 @@ window.CARNET_APP = (() => {
       };
       o.querySelectorAll("[data-met]").forEach((b) => b.onclick = () => { garder(); e.meteo = e.meteo === b.dataset.met ? null : b.dataset.met; rendre(); });
       o.querySelectorAll("[data-supf]").forEach((b) => b.onclick = () => { garder(); e.fichiers.splice(+b.dataset.supf, 1); rendre(); });
-      $("#eF", o).onchange = async (ev) => {
+      const ajouter = async (ev) => {
         garder();
         const liste = [...ev.target.files];
         e.occupe += liste.length; rendre();
@@ -363,6 +361,7 @@ window.CARNET_APP = (() => {
           e.occupe--; e.progres = ""; garder(); rendre();
         }
       };
+      ["#eF", "#eCam", "#eCamV"].forEach((id) => { $(id, o).onchange = ajouter; });
       $("#eVoix", o).onclick = () => { garder(); voixIsao(e, rendre); };
       const vs = $("#eVoixSup", o); if (vs) vs.onclick = () => { garder(); e.voix = null; rendre(); };
       $("#eGom", o).onclick = () => { garder(); atelierGommettes(e.gommettes, (sc) => { e.gommettes = sc && sc.items.length ? sc : null; rendre(); }); };
@@ -433,7 +432,7 @@ window.CARNET_APP = (() => {
     const outils = () => {
       const z = $(".atelier-outils", o);
       z.innerHTML = sel >= 0 && sc.items[sel] ? OUTILS.map(([k, l, svg]) => `<button data-o="${k}" aria-label="${l}">${svg}</button>`).join("")
-        : `<span class="petit">Touche une gommette en bas pour la poser, puis glisse-la avec le doigt.</span>`;
+        : "";
       z.querySelectorAll("[data-o]").forEach((b) => b.onclick = () => {
         const it = sc.items[sel]; if (!it) return;
         ({ moins: () => it.s = Math.max(.4, +(it.s - .2).toFixed(1)), plus: () => it.s = Math.min(3.5, +(it.s + .25).toFixed(2)),
