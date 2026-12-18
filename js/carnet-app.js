@@ -515,19 +515,25 @@ window.CARNET_APP = (() => {
     const NOMS = { papa: "Louis", maman: "Mathilde", isao: "Isao" };
     let qui = auteurDefaut() === "Mathilde" ? "maman" : "papa";
     const o = document.createElement("div"); o.className = "atelier vignettes"; document.body.appendChild(o);
-    const svg = (c, vb = "-4 -4 108 108") => `<svg viewBox="${vb}">${G.avatar(c)}</svg>`;
-    const pastilles = (cle, couleurs) => `<div class="v-pastilles">${couleurs.map((col) => `<button data-k="${cle}" data-v="${col}" class="${cfg[qui][cle] === col ? "a" : ""}" style="background:${col}" aria-label="${col}"></button>`).join("")}</div>`;
-    const formes = (cle, choix) => `<div class="v-formes">${Object.entries(choix).map(([v, nom]) => `<button data-k="${cle}" data-v="${v}" class="${cfg[qui][cle] === v ? "a" : ""}" aria-label="${nom}">${svg({ ...cfg[qui], [cle]: v }, "14 6 72 72")}<span>${nom}</span></button>`).join("")}</div>`;
+    const svg = (c, vb = "-4 -4 108 108", nom) => `<svg viewBox="${vb}">${G.avatar(c, nom)}</svg>`;
+    const pastilles = (cle, couleurs, actuel) => `<div class="v-pastilles">${couleurs.map((col) => `<button data-k="${cle}" data-v="${col}" class="${(actuel || cfg[qui][cle]) === col ? "a" : ""}" style="background:${col}" aria-label="${col}"></button>`).join("")}</div>`;
+    const formes = (cle, choix, defaut) => `<div class="v-formes">${Object.entries(choix).map(([v, nom]) => {
+      const essai = { ...cfg[qui], [cle]: v }; if (cle === "espece") delete essai.pelage;
+      return `<button data-k="${cle}" data-v="${v}" class="${(cfg[qui][cle] || defaut) === v ? "a" : ""}" aria-label="${nom}">${svg(essai, "6 -2 88 88")}<span>${nom}</span></button>`;
+    }).join("")}</div>`;
     const rendre = () => {
-      const c = cfg[qui];
+      const c = cfg[qui], esp = c.espece || "humain", animal = esp !== "humain";
       o.innerHTML = `
         <div class="atelier-haut"><button class="btn sec mini" id="vAnn">Annuler</button><b>Nos vignettes</b><button class="btn corail mini" id="vOk">Enregistrer</button></div>
         <div class="atelier-fonds">${Object.keys(NOMS).map((k) => `<button data-qui="${k}" class="${k === qui ? "a" : ""}">${NOMS[k]}</button>`).join("")}</div>
-        <div class="v-apercu">${svg(c)}</div>
+        <div class="v-apercu">${svg(c, "-4 -4 108 108", NOMS[qui])}</div>
         <div class="v-reglages">
-          <h4>Peau</h4>${pastilles("peau", AV.peau)}
+          ${formes("espece", AV.espece, "humain")}
+          ${animal ? `<h4>Couleur</h4>${pastilles("pelage", AV.pelage, c.pelage || G.couleurAnimal(esp))}` : `<h4>Peau</h4>${pastilles("peau", AV.peau)}
           <h4>Cheveux</h4>${formes("cheveux", AV.cheveux)}${pastilles("cc", AV.cheveuxC)}
-          ${qui === "isao" ? "" : `<h4>Barbe</h4>${formes("barbe", AV.barbe)}`}
+          ${qui === "isao" ? "" : `<h4>Barbe</h4>${formes("barbe", AV.barbe)}`}`}
+          <h4>Yeux</h4>${formes("yeux", AV.yeux, "normaux")}
+          ${esp === "canard" ? "" : `<h4>Bouche</h4>${formes("bouche", AV.bouche, "sourire")}`}
           <h4>Lunettes</h4>${formes("lunettes", AV.lunettes)}
           <h4>Haut</h4>${pastilles("haut", AV.haut)}
           <h4>Accessoire</h4>${formes("acc", AV.acc)}
@@ -540,6 +546,7 @@ window.CARNET_APP = (() => {
       o.querySelectorAll("[data-qui]").forEach((b) => b.onclick = () => { qui = b.dataset.qui; rendre(); });
       o.querySelectorAll("[data-k]").forEach((b) => b.onclick = () => {
         cfg[qui][b.dataset.k] = b.dataset.v;
+        if (b.dataset.k === "espece") delete cfg[qui].pelage;
         const y = $(".v-reglages", o).scrollTop; rendre(); $(".v-reglages", o).scrollTop = y;
       });
     };
