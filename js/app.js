@@ -988,14 +988,14 @@
   };
 
   // ---------- Hors ligne ----------
-  const VERSION = "0.13.0";
+  const VERSION = "0.14.0";
   const majReseau = () => { $("#horsLigne").hidden = navigator.onLine; };
   window.addEventListener("online", majReseau); window.addEventListener("offline", majReseau); majReseau();
   if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
   // Demande au téléphone de ne jamais effacer nos données (photos, voix, carnet) pour faire de la place.
   if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
 
-  window.APP = { toast, feuille, fermerFeuille, lieuActuel: () => { const e = stats().etapeActuelle; return e ? e.lieu : ""; } };
+  window.APP = { toast, feuille, fermerFeuille, ici, lieuActuel: () => { const e = stats().etapeActuelle; return e ? e.lieu : ""; } };
 
   if (!location.hash) location.hash = "#/accueil";
   rendre();

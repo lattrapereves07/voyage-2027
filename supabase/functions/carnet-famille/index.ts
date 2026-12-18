@@ -1,0 +1,117 @@
+// Fonction réservée à la famille : vérifie le code famille, puis publie / supprime.
+// Les proches, eux, lisent et commentent directement (règles RLS).
+import { createClient } from "npm:@supabase/supabase-js@2";
+
+const cors = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+  "Access-Control-Allow-Methods": "POST, OPTIONS",
+};
+const json = (data: unknown, status = 200) =>
+  new Response(JSON.stringify(data), { status, headers: { ...cors, "Content-Type": "application/json" } });
+
+const URL_SB = Deno.env.get("SUPABASE_URL")!, SERVICE = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
+const db = createClient(URL_SB, SERVICE);
+
+async function sha256(s: string) {
+  const h = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(s));
+  return [...new Uint8Array(h)].map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+const nombre = (v: unknown, min: number, max: number, dec = 2) => {
+  const n = Number(v); if (v === null || v === undefined || v === "" || !isFinite(n) || n < min || n > max) return null;
+  return Math.round(n * 10 ** dec) / 10 ** dec;
+};
+const texte = (v: unknown, n: number) => (v ? String(v).slice(0, n) : null);
+const METEOS = ["soleil", "eclaircies", "nuages", "averses", "pluie", "orage", "brume"];
+
+Deno.serve(async (req) => {
+  if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
+  if (req.method !== "POST") return json({ erreur: "POST seulement" }, 405);
+  let corps: any;
+  try { corps = await req.json(); } catch { return json({ erreur: "JSON invalide" }, 400); }
+
+  const { data: cfg } = await db.from("config").select("valeur").eq("cle", "code_famille_sha256").single();
+  const code = String(corps.code || "").trim().toLowerCase();
+  if (!cfg || !code || (await sha256(code)) !== cfg.valeur) return json({ erreur: "Code famille incorrect" }, 401);
+
+  switch (corps.action) {
+    case "verifier":
+      return json({ ok: true });
+
+    case "pays": {
+      // Pays actuel affiché aux proches (pays seulement, jamais la ville ni la position)
+      const pays = corps.pays ? String(corps.pays).toUpperCase() : null;
+      if (pays !== null && !/^[A-Z]{2}$/.test(pays)) return json({ erreur: "Pays invalide" }, 400);
+      const { error } = await db.from("situation").upsert({ id: 1, pays, maj: new Date().toISOString() });
+      return error ? json({ erreur: error.message }, 500) : json({ ok: true });
+    }
+
+    case "preparer": {
+      // Renvoie une URL d'envoi signée pour chaque fichier
+      const fichiers = Array.isArray(corps.fichiers) ? corps.fichiers.slice(0, 20) : [];
+      const sorties = [];
+      for (const f of fichiers) {
+        const ext = String(f.ext || "bin").replace(/[^a-z0-9]/gi, "").slice(0, 5);
+        const chemin = `${new Date().toISOString().slice(0, 10)}/${crypto.randomUUID()}.${ext}`;
+        const { data, error } = await db.storage.from("carnet").createSignedUploadUrl(chemin);
+        if (error) return json({ erreur: error.message }, 500);
+        sorties.push({ chemin, token: data.token, url: data.signedUrl });
+      }
+      return json({ fichiers: sorties });
+    }
+
+    case "publier": {
+      const p = corps.post || {};
+      if (!p.client_id) return json({ erreur: "client_id manquant" }, 400);
+      const client_id = String(p.client_id).slice(0, 80);
+      const { data: deja } = await db.from("posts").select("id").eq("client_id", client_id).maybeSingle();
+      const pays = p.pays && /^[A-Za-z]{2}$/.test(p.pays) ? String(p.pays).toUpperCase() : null;
+      const ligne = {
+        client_id,
+        jour: p.jour || undefined,
+        auteur: String(p.auteur || "Famille").slice(0, 40),
+        titre: texte(p.titre, 200),
+        texte: texte(p.texte, 20000),
+        lieu: texte(p.ville || p.lieu, 120),
+        ville: texte(p.ville, 120),
+        pays,
+        // Position arrondie à ~1 km : jamais l'adresse exacte
+        lat: nombre(p.lat, -90, 90), lon: nombre(p.lon, -180, 180),
+        tz: p.tz && /^[A-Za-z_]+\/[A-Za-z_\/-]+$/.test(p.tz) ? String(p.tz).slice(0, 60) : null,
+        meteo: METEOS.includes(p.meteo) ? p.meteo : null,
+        temp: nombre(p.temp, -30, 55, 0),
+        isao: Array.isArray(p.isao) ? p.isao.slice(0, 12).map((x: unknown) => String(x).slice(0, 30)) : [],
+        gommettes: p.gommettes ?? null,
+        medias: Array.isArray(p.medias) ? p.medias.slice(0, 20) : [],
+      };
+      const { data, error } = await db.from("posts").upsert(ligne, { onConflict: "client_id" }).select().single();
+      if (error) return json({ erreur: error.message }, 500);
+      if (!deja) {
+        // Prévenir les proches abonnés (sans bloquer la publication)
+        const envoi = fetch(`${URL_SB}/functions/v1/carnet-notifier`, {
+          method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${SERVICE}`, "x-cle-interne": SERVICE },
+          body: JSON.stringify({ action: "envoyer", titre: `📖 ${ligne.titre || "Nouvelle page du carnet"}`, corps: `par ${ligne.auteur}${ligne.ville ? " · " + ligne.ville : ""}` }),
+        }).catch(() => {});
+        // @ts-ignore EdgeRuntime existe sur Supabase
+        if (typeof EdgeRuntime !== "undefined") EdgeRuntime.waitUntil(envoi); else await envoi;
+      }
+      return json({ post: data });
+    }
+
+    case "supprimer_post": {
+      const { data: post } = await db.from("posts").select("medias").eq("id", corps.id).single();
+      const chemins = (post?.medias || []).flatMap((m: any) => [m.chemin, m.vignette]).filter(Boolean);
+      if (chemins.length) await db.storage.from("carnet").remove(chemins);
+      const { error } = await db.from("posts").delete().eq("id", corps.id);
+      return error ? json({ erreur: error.message }, 500) : json({ ok: true });
+    }
+
+    case "supprimer_commentaire": {
+      const { error } = await db.from("commentaires").delete().eq("id", corps.id);
+      return error ? json({ erreur: error.message }, 500) : json({ ok: true });
+    }
+
+    default:
+      return json({ erreur: "Action inconnue" }, 400);
+  }
+});

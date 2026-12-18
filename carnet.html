@@ -3,13 +3,15 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Le carnet de voyage de Louis, Mathilde & Isao</title>
+  <title>Le carnet de voyage d'Isao, Mathilde et Louis</title>
   <meta name="robots" content="noindex, nofollow">
   <meta name="description" content="Nos petites aventures en Asie, racontées au jour le jour.">
-  <meta property="og:title" content="Le carnet de voyage de Louis, Mathilde & Isao">
+  <meta property="og:title" content="Le carnet de voyage d'Isao, Mathilde et Louis">
   <meta property="og:description" content="Nos petites aventures en Asie, racontées au jour le jour.">
   <meta name="theme-color" content="#e9dcc3">
   <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+  <link rel="manifest" href="carnet.webmanifest">
+  <link rel="apple-touch-icon" href="icons/icon-192.png">
   <link rel="stylesheet" href="carnet.css">
   <style>
     @font-face { font-family: Fredoka; src: url(fonts/Fredoka.woff2) format("woff2"); font-weight: 300 700; font-display: swap; }
@@ -35,6 +37,21 @@
     .chez-eux div { background: var(--grain), #fff; border-radius: 12px; padding: .45rem .9rem; text-align: center; box-shadow: 0 0 0 3px #fff, 1px 5px 10px -4px rgba(58,42,16,.35); }
     .chez-eux div:nth-child(1) { transform: rotate(1.5deg); background: var(--grain), #ffe0e8; } .chez-eux div:nth-child(2) { transform: rotate(-1.5deg); background: var(--grain), #e3f0ff; }
     .chez-eux b { display: block; font: 700 1.35rem/1.1 Fredoka, sans-serif; } .chez-eux small { font-family: var(--main); font-size: 1rem; color: #6b5a44; }
+    .actions-proches { display: flex; justify-content: center; flex-wrap: wrap; gap: .6rem; margin: 1rem auto 0; padding: 0 .8rem; }
+    .actions-proches button { border: 0; font-family: var(--main); font-size: 1.15rem; padding: .5rem 1rem; border-radius: 99px; color: #fff; cursor: pointer;
+      background: var(--grain), #0b7a8a; box-shadow: 0 0 0 3px #fff, 0 4px 0 3px rgba(16,38,46,.14), 1px 7px 10px -2px rgba(58,42,16,.3); }
+    .actions-proches button:nth-child(2) { background: var(--grain), #f2547d; transform: rotate(1deg); }
+    .actions-proches button.on { background: var(--grain), #fff; color: #7b5a36; }
+    .notif-aide { max-width: 520px; margin: .7rem auto 0; padding: 0 1rem; text-align: center; font-size: .9rem; color: #7b5a36; }
+    .carte-fond { position: fixed; inset: 0; z-index: 80; background: rgba(43,42,51,.5); display: grid; place-items: center; padding: .8rem; }
+    .carte-boite { position: relative; width: 100%; max-width: 640px; height: min(82vh, 640px); background: #fff; border-radius: 16px; overflow: hidden; box-shadow: 0 0 0 4px #fff, 0 12px 30px rgba(0,0,0,.35); }
+    .carte-boite #carte { position: absolute; inset: 0; }
+    .carte-fermer { position: absolute; top: .6rem; right: .6rem; z-index: 1000; width: 44px; height: 44px; border-radius: 50%; border: 0; background: #fff; font-size: 1.2rem; box-shadow: 0 2px 8px rgba(0,0,0,.25); }
+    .epingle { width: 30px; height: 30px; border-radius: 50% 50% 50% 0; transform: rotate(-45deg); background: #f2547d; border: 3px solid #fff; box-shadow: 1px 3px 6px rgba(0,0,0,.35); display: grid; place-items: center; }
+    .epingle span { transform: rotate(45deg); color: #fff; font: 700 13px Fredoka, sans-serif; }
+    .epingle.ici { background: #0b7a8a; width: 38px; height: 38px; }
+    .leaflet-popup-content { font-family: Nunito, sans-serif; }
+    .leaflet-popup-content b { font-family: var(--main); font-size: 1.2rem; font-weight: 400; color: #0b7a8a; }
     footer { background: var(--grain), #f3e6cc; text-align: center; font-family: var(--main); font-size: 1.15rem; color: #7b5a36; padding: 2rem 1rem 2.2rem;
       -webkit-mask: linear-gradient(#000 0 0) bottom / 100% calc(100% - 13px) no-repeat, var(--dechire-haut) top left / 200px 14px repeat-x;
       mask: linear-gradient(#000 0 0) bottom / 100% calc(100% - 13px) no-repeat, var(--dechire-haut) top left / 200px 14px repeat-x; }
@@ -43,9 +60,11 @@
 <body>
   <header class="couverture">
     <div class="scene" id="scene" aria-hidden="true"></div>
-    <div class="titre"><h1>Les petits explorateurs</h1><p>Louis, Mathilde & Isao partent découvrir le monde</p></div>
+    <div class="titre"><h1>Les trois explorateurs</h1><p>Isao, Mathilde et Louis partent découvrir le monde</p></div>
     <div class="chez-eux" id="chezEux"></div>
     <div class="stats" id="stats"></div>
+    <div class="actions-proches"><button id="btnCarte" hidden>🗺️ La carte de nos étapes</button><button id="btnNotif" hidden>🔔 Me prévenir des nouvelles pages</button></div>
+    <p class="notif-aide" id="notifAide" hidden></p>
   </header>
   <main id="pages"><div class="charge">On ouvre le carnet…</div></main>
   <footer>Un petit mot, une réaction : ça nous fait toujours très plaisir 💛</footer>
@@ -82,6 +101,77 @@
     chezEux(); setInterval(chezEux, 30000);
     CARNET.rest("situation?select=pays&id=eq.1").then((r) => { pays = r && r[0] && r[0].pays; chezEux(); }).catch(() => {});
 
+    // ---- Carte des étapes (positions arrondies, jamais d'adresse)
+    let etapes = [];
+    function chargerLeaflet() {
+      if (window.L) return Promise.resolve();
+      return new Promise((ok, ko) => {
+        const l = document.createElement("link"); l.rel = "stylesheet"; l.href = "vendor/leaflet/leaflet.css"; document.head.appendChild(l);
+        const s = document.createElement("script"); s.src = "vendor/leaflet/leaflet.js"; s.onload = ok; s.onerror = ko; document.head.appendChild(s);
+      });
+    }
+    document.getElementById("btnCarte").onclick = async () => {
+      const fond = document.createElement("div"); fond.className = "carte-fond";
+      fond.innerHTML = `<div class="carte-boite"><div id="carte"></div><button class="carte-fermer" aria-label="Fermer">✕</button></div>`;
+      document.body.appendChild(fond);
+      const fermer = () => fond.remove();
+      fond.querySelector(".carte-fermer").onclick = fermer; fond.onclick = (e) => { if (e.target === fond) fermer(); };
+      try { await chargerLeaflet(); } catch { fond.querySelector("#carte").innerHTML = `<p class="vide">La carte ne se charge pas, réessaie plus tard.</p>`; return; }
+      // Une épingle par lieu, dans l'ordre du voyage
+      const parLieu = [];
+      etapes.slice().sort((a, b) => (a.jour + a.created_at).localeCompare(b.jour + b.created_at)).forEach((p) => {
+        const der = parLieu[parLieu.length - 1], cle = `${p.lat},${p.lon}`;
+        if (der && (der.cle === cle || (der.ville && der.ville === p.ville))) { der.pages.push(p); return; }
+        parLieu.push({ cle, lat: p.lat, lon: p.lon, ville: p.ville || p.lieu || "", pays: p.pays, pages: [p] });
+      });
+      const carte = L.map("carte", { zoomControl: false }); L.control.zoom({ position: "bottomright" }).addTo(carte);
+      L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 15, attribution: "© OpenStreetMap" }).addTo(carte);
+      L.polyline(parLieu.map((e) => [e.lat, e.lon]), { color: "#f2547d", weight: 3, dashArray: "6 8", opacity: .8 }).addTo(carte);
+      parLieu.forEach((e, i) => {
+        const ici = i === parLieu.length - 1;
+        const m = L.marker([e.lat, e.lon], { icon: L.divIcon({ className: "", html: `<div class="epingle ${ici ? "ici" : ""}"><span>${i + 1}</span></div>`, iconSize: ici ? [38, 38] : [30, 30], iconAnchor: ici ? [19, 40] : [15, 32], popupAnchor: [0, -34] }) }).addTo(carte);
+        const d = new Date(e.pages[0].jour + "T12:00:00").toLocaleDateString("fr-FR", { day: "numeric", month: "long" });
+        m.bindPopup(`<b>${CARNET.esc(e.ville)} ${CARNET.DRAPEAUX(e.pays)}</b><br>${ici ? "Notre dernière étape · " : ""}depuis le ${d}<br>${e.pages.map((p) => `<a href="#" data-va="${p.id}">${CARNET.esc(p.titre || "Une page")}</a>`).join("<br>")}`);
+      });
+      carte.on("popupopen", (ev) => ev.popup.getElement().querySelectorAll("[data-va]").forEach((a) => a.onclick = (x) => {
+        x.preventDefault(); fermer(); const art = document.querySelector(`[data-post="${a.dataset.va}"]`); if (art) art.scrollIntoView({ behavior: "smooth" });
+      }));
+      if (parLieu.length === 1) carte.setView([parLieu[0].lat, parLieu[0].lon], 9);
+      else carte.fitBounds(parLieu.map((e) => [e.lat, e.lon]), { padding: [40, 40], maxZoom: 10 });
+    };
+
+    // ---- Notifications des nouvelles pages
+    (async () => {
+      const btn = document.getElementById("btnNotif"), aide = document.getElementById("notifAide");
+      const ios = /iPhone|iPad|iPod/.test(navigator.userAgent), autonome = matchMedia("(display-mode: standalone)").matches || navigator.standalone;
+      if (!("serviceWorker" in navigator) || !("PushManager" in window) || !("Notification" in window)) {
+        if (ios && !autonome) { btn.hidden = false; btn.onclick = () => { aide.hidden = false; aide.textContent = "Sur iPhone : touche le bouton Partager puis « Sur l'écran d'accueil », ouvre le carnet depuis l'icône, et reviens toucher ce bouton."; }; }
+        return;
+      }
+      const cle = CARNET_CFG.vapid;
+      const b64 = (s) => { const p = "=".repeat((4 - s.length % 4) % 4), r = atob((s + p).replace(/-/g, "+").replace(/_/g, "/")); return Uint8Array.from(r, (c) => c.charCodeAt(0)); };
+      const notifier = (corps) => fetch(`${CARNET_CFG.url}/functions/v1/carnet-notifier`, { method: "POST", headers: { apikey: CARNET_CFG.cle, Authorization: "Bearer " + CARNET_CFG.cle, "Content-Type": "application/json" }, body: JSON.stringify(corps) }).then((r) => { if (!r.ok) throw new Error(); });
+      let reg = null; try { reg = await navigator.serviceWorker.register("proches/sw.js", { scope: "proches/" }); } catch { return; }
+      const etat = async () => {
+        const sub = await reg.pushManager.getSubscription();
+        btn.classList.toggle("on", !!sub); btn.textContent = sub ? "🔕 Ne plus être prévenu" : "🔔 Me prévenir des nouvelles pages"; btn.hidden = false;
+        return sub;
+      };
+      await etat();
+      btn.onclick = async () => {
+        btn.disabled = true; aide.hidden = true;
+        try {
+          const sub = await reg.pushManager.getSubscription();
+          if (sub) { await notifier({ action: "desabonner", endpoint: sub.endpoint }).catch(() => {}); await sub.unsubscribe(); }
+          else {
+            if (await Notification.requestPermission() !== "granted") { aide.hidden = false; aide.textContent = "Les notifications sont bloquées pour cette page : autorise-les dans les réglages du navigateur."; }
+            else { const s = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64(cle) }); await notifier({ action: "abonner", abonnement: s.toJSON() }); aide.hidden = false; aide.textContent = "C'est noté : tu recevras une notification à chaque nouvelle page 💌"; }
+          }
+        } catch { aide.hidden = false; aide.textContent = "Ça n'a pas marché, réessaie avec du réseau."; }
+        btn.disabled = false; etat();
+      };
+    })();
+
     (async () => {
       const main = document.getElementById("pages");
       async function charger() {
@@ -94,6 +184,8 @@
           document.getElementById("stats").innerHTML = posts.length
             ? `<span>📖 ${posts.length} page${posts.length > 1 ? "s" : ""}</span><span>📍 ${lieux} lieu${lieux > 1 ? "x" : ""}</span><span>📷 ${photos} photo${photos > 1 ? "s" : ""}</span>` : "";
           CARNET.brancher(main, { apres: charger });
+          etapes = posts.filter((p) => p.lat != null && p.lon != null);
+          document.getElementById("btnCarte").hidden = !etapes.length;
         } catch {
           main.innerHTML = `<div class="vide">Impossible d'ouvrir le carnet pour l'instant. Réessaie un peu plus tard 🌧️</div>`;
         }

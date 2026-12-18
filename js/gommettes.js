@@ -11,9 +11,29 @@
   const joues = (x, y, e = 12, r = 3.6) => `<circle cx="${x - e}" cy="${y}" r="${r}" fill="${K.co}" opacity=".75"/><circle cx="${x + e}" cy="${y}" r="${r}" fill="${K.co}" opacity=".75"/>`;
   const visage = (x, y, e = 7, s = 1) => yeux(x, y, e * s, 2.6 * s) + joues(x, y + 6 * s, e * s + 5 * s, 3.4 * s) + sourire(x, y + 6 * s, 9 * s);
   const dodo = (x, y, e = 7) => `<path d="M${x - e - 3} ${y} q3 3 6 0 M${x + e - 3} ${y} q3 3 6 0" fill="none" stroke="${K.en}" stroke-width="2.2" stroke-linecap="round"/>` + joues(x, y + 6, e + 5) + sourire(x, y + 7, 7);
+  // Visages ronds pour les humeurs
+  const tete = (f = K.mo, o = K.oc) => `<g class="c"><circle cx="50" cy="50" r="42" fill="${f}"/><path d="M8 50 a42 42 0 0 0 84 0 a42 36 0 0 1 -84 0z" fill="${o}" opacity=".55"/></g>`;
+  const yeuxRieurs = (x, y, e = 12) => `<path d="M${x - e - 5} ${y + 2} q5 -7 10 0 M${x + e - 5} ${y + 2} q5 -7 10 0" fill="none" stroke="${K.en}" stroke-width="3" stroke-linecap="round"/>`;
+  const etoileOeil = (x, y) => `<path d="M${x} ${y - 8} l2.4 5 l5.6 .8 l-4 3.9 l1 5.5 l-5 -2.6 l-5 2.6 l1 -5.5 l-4 -3.9 l5.6 -.8z" fill="${K.or}" stroke="${K.en}" stroke-width="1.2"/>`;
+  const coeurOeil = (x, y) => `<path d="M${x} ${y + 7} l-7 -7 a4 4 0 0 1 7 -5 a4 4 0 0 1 7 5z" fill="${K.ro}"/>`;
   const c = (s) => `<g class="c">${s}</g>`; // couches de papier (chacune a une petite ombre)
 
   const dessins = {
+    // ---- Humeurs d'Isao (visages ronds)
+    content: { nom: "Content", svg: tete() + visage(50, 46, 11, 1.2) },
+    rigole: { nom: "Rigole", svg: tete() + yeuxRieurs(50, 42) + `<path d="M36 54 h28 a14 14 0 0 1 -28 0z" fill="${K.en}"/><path d="M42 62 a8 5 0 0 1 16 0z" fill="${K.co}"/>` + joues(50, 54, 22, 5) },
+    emerveille: { nom: "Émerveillé", svg: tete() + etoileOeil(37, 42) + etoileOeil(63, 42) + `<ellipse cx="50" cy="62" rx="7" ry="8" fill="${K.en}"/>` + joues(50, 56, 23, 5) },
+    calin: { nom: "Plein d'amour", svg: tete() + coeurOeil(37, 43) + coeurOeil(63, 43) + sourire(50, 58, 14) + joues(50, 56, 23, 5) },
+    miam: { nom: "Miam", svg: tete() + yeuxRieurs(50, 42) + `<path d="M38 56 q12 10 24 0" fill="none" stroke="${K.en}" stroke-width="3" stroke-linecap="round"/><path d="M52 60 h8 v5 a4 4 0 0 1 -8 0z" fill="${K.ro}"/>` + joues(50, 54, 22, 5) },
+    dodo: { nom: "Fatigué", svg: tete() + dodo(50, 44, 12) + `<text x="74" y="26" font-size="16" font-family="Fredoka,sans-serif" font-weight="700" fill="${K.te}">z</text><text x="84" y="14" font-size="11" font-family="Fredoka,sans-serif" font-weight="700" fill="${K.te}">z</text>` },
+    surpris: { nom: "Surpris", svg: tete() + yeux(50, 42, 12, 5) + `<circle cx="38" cy="40" r="1.6" fill="#fff"/><circle cx="62" cy="40" r="1.6" fill="#fff"/><ellipse cx="50" cy="62" rx="5" ry="6" fill="${K.en}"/><path d="M30 28 q6 -5 12 -2 M58 26 q6 -3 12 2" fill="none" stroke="${K.en}" stroke-width="2.6" stroke-linecap="round"/>` },
+    cool: { nom: "Cool", svg: tete() + `<path d="M22 38 h56 v4 h-4 a10 9 0 0 1 -20 2 h-8 a10 9 0 0 1 -20 -2 h-4z" fill="${K.en}"/>` + sourire(50, 58, 16) + joues(50, 56, 23, 4.5) },
+    triste: { nom: "Triste", svg: tete() + yeux(50, 44, 12, 3.4) + `<path d="M40 62 q10 -8 20 0" fill="none" stroke="${K.en}" stroke-width="3" stroke-linecap="round"/><path d="M36 50 q-3 6 0 9 q3 -3 0 -9z" fill="${K.ci}"/>` + joues(50, 54, 22, 4.5) },
+    grognon: { nom: "Grognon", svg: tete() + yeux(50, 44, 12, 3.4) + `<path d="M30 34 l12 4 M70 34 l-12 4" stroke="${K.en}" stroke-width="3" stroke-linecap="round"/><path d="M41 61 q9 -4 18 0" fill="none" stroke="${K.en}" stroke-width="3" stroke-linecap="round"/>` + joues(50, 54, 22, 4.5) },
+    malade: { nom: "Pas bien", svg: tete("#c9e3a5", "#b5d38c") + `<path d="M34 42 q3 -3 6 0 M60 42 q3 -3 6 0" fill="none" stroke="${K.en}" stroke-width="2.6" stroke-linecap="round"/><path d="M38 60 q3 -3 6 0 q3 3 6 0 q3 -3 6 0" fill="none" stroke="${K.en}" stroke-width="2.6" stroke-linecap="round"/><rect x="58" y="58" width="30" height="7" rx="3.5" fill="${K.bl}" transform="rotate(-20 60 62)"/><circle cx="85" cy="52" r="4.5" fill="${K.co}"/>` },
+    timide: { nom: "Timide", svg: tete() + `<path d="M33 46 q4 3 8 0 M59 46 q4 3 8 0" fill="none" stroke="${K.en}" stroke-width="2.6" stroke-linecap="round"/>` + `<path d="M45 60 q5 4 10 0" fill="none" stroke="${K.en}" stroke-width="2.6" stroke-linecap="round"/>` + joues(50, 54, 21, 7) },
+    fier: { nom: "Fier", svg: tete() + `<path d="M30 14 L36 26 L43 12 L50 26 L57 12 L64 26 L70 14 L68 30 H32z" fill="${K.mo}" stroke="${K.oc}" stroke-width="2"/>` + yeuxRieurs(50, 44) + sourire(50, 58, 16) + joues(50, 56, 22, 4.5) },
+
     // ---- Nature
     soleil: { nom: "Soleil", svg: c(R(12, (i) => `<path d="M45 22 l5 -16 l5 16z" transform="rotate(${i * 30} 50 50)" fill="${K.or}"/>`) + `<circle cx="50" cy="50" r="26" fill="${K.mo}"/><path d="M24 50 a26 26 0 0 0 52 0z" fill="${K.oc}"/>`) + visage(50, 46, 8) },
     lune: { nom: "Lune", svg: c(`<circle cx="50" cy="50" r="34" fill="${K.cr}"/><circle cx="34" cy="34" r="6" fill="#e6d8b8"/><circle cx="68" cy="66" r="8" fill="#e6d8b8"/><circle cx="70" cy="36" r="4" fill="#e6d8b8"/>`) + dodo(50, 48, 9) },
@@ -42,10 +62,10 @@
     singe: { nom: "Singe", svg: c(`<circle cx="18" cy="48" r="12" fill="${K.br}"/><circle cx="82" cy="48" r="12" fill="${K.br}"/><circle cx="18" cy="48" r="6" fill="${K.pe}"/><circle cx="82" cy="48" r="6" fill="${K.pe}"/><circle cx="50" cy="50" r="32" fill="${K.br}"/><path d="M26 54 a12 12 0 0 1 24 -10 a12 12 0 0 1 24 10 c0 16 -10 24 -24 24 c-14 0 -24 -8 -24 -24z" fill="${K.pe}"/>`) + yeux(50, 50, 9, 3) + joues(50, 62, 15) + sourire(50, 63, 11) },
     oiseau: { nom: "Oiseau", svg: c(`<path d="M64 46 L96 30 L84 58z" fill="${K.te}"/><path d="M14 40 L2 46 L14 50z" fill="${K.mo}"/><rect x="36" y="76" width="4" height="14" fill="${K.oc}"/><rect x="50" y="76" width="4" height="14" fill="${K.oc}"/><circle cx="44" cy="50" r="30" fill="${K.ci}"/><path d="M40 56 a18 18 0 0 0 36 0z" fill="${K.te}"/>`) + `<circle cx="28" cy="42" r="3" fill="${K.en}"/>` + sourire(28, 50, 7) + `<circle cx="38" cy="52" r="3.4" fill="${K.co}" opacity=".75"/>` },
 
-    // ---- Famille et voyage (Louis peut demander d'ajuster cheveux, lunettes, barbe...)
-    papa: { nom: "Papa", svg: c(`<path d="M22 100 L28 64 H72 L78 100z" fill="${K.te}"/><path d="M42 64 h16 l-8 10z" fill="${K.bl}"/><circle cx="50" cy="38" r="24" fill="${K.pe}"/><path d="M26 36 a24 24 0 0 1 48 0 h-6 l-4 -8 l-6 6 l-8 -8 l-8 8 l-6 -6 l-4 8z" fill="${K.bf}"/>`) + visage(50, 42, 8) },
-    maman: { nom: "Maman", svg: c(`<circle cx="50" cy="38" r="30" fill="#5a3320"/><rect x="20" y="38" width="60" height="30" rx="6" fill="#5a3320"/><path d="M20 100 L36 62 H64 L80 100z" fill="${K.co}"/><circle cx="50" cy="40" r="23" fill="${K.pe}"/><path d="M27 38 a23 23 0 0 1 46 0 c-12 -2 -20 -8 -23 -16 c-4 8 -12 14 -23 16z" fill="#5a3320"/><circle cx="72" cy="22" r="6" fill="${K.mo}"/>`) + visage(50, 44, 8) },
-    isao: { nom: "Isao", svg: c(`<path d="M28 100 L34 70 H66 L72 100z" fill="${K.mo}"/><rect x="36" y="78" width="28" height="6" fill="${K.or}"/><circle cx="50" cy="44" r="28" fill="${K.pe}"/><path d="M22 42 a28 28 0 0 1 56 0 l-8 -4 l-6 6 l-6 -8 l-8 8 l-8 -8 l-6 8 l-6 -6z" fill="#2b1d18"/><path d="M48 16 l2 -10 l6 8z" fill="#2b1d18"/>`) + visage(50, 50, 9, 1.05) },
+    // ---- Famille et voyage (petits personnages volontairement génériques)
+    papa: { nom: "Grand explorateur", svg: c(`<rect x="30" y="52" width="40" height="46" rx="18" fill="${K.te}"/><rect x="30" y="74" width="40" height="8" fill="${K.ci}"/><circle cx="50" cy="38" r="20" fill="${K.pe}"/><path d="M24 26 h52 l-8 -6 h-36z" fill="${K.mo}"/><path d="M34 20 a16 12 0 0 1 32 0z" fill="${K.oc}"/>`) + visage(50, 40, 7, .9) },
+    maman: { nom: "Exploratrice", svg: c(`<path d="M28 98 L36 54 H64 L72 98z" fill="${K.co}"/><circle cx="50" cy="38" r="20" fill="${K.pe}"/>${R(5, (i) => `<circle cx="72" cy="16" r="6" fill="${K.ro}" transform="rotate(${i * 72} 72 24)"/>`)}<circle cx="72" cy="24" r="5" fill="${K.mo}"/>`) + visage(50, 40, 7, .9) },
+    isao: { nom: "Petit explorateur", svg: c(`<rect x="34" y="62" width="32" height="34" rx="14" fill="${K.mo}"/><circle cx="50" cy="48" r="20" fill="${K.pe}"/><path d="M30 42 a20 18 0 0 1 40 0z" fill="${K.ve}"/><path d="M66 40 h14 a4 4 0 0 1 0 6 h-14z" fill="${K.ve}"/><circle cx="50" cy="24" r="4" fill="${K.vc}"/>`) + visage(50, 52, 7, .9) },
     avion: { nom: "Avion", svg: c(`<path d="M40 50 L22 84 H34 L62 50z" fill="${K.te}"/><path d="M40 50 L22 16 H34 L62 50z" fill="#2f7f9c"/><rect x="6" y="40" width="86" height="20" rx="10" fill="${K.bl}"/><path d="M6 44 L0 26 H10 L20 42z" fill="${K.co}"/>${R(4, (i) => `<circle cx="${36 + i * 12}" cy="48" r="3.4" fill="${K.ci}"/>`)}<path d="M80 40 a10 10 0 0 1 12 10 h-12z" fill="${K.ci}"/>`) },
     bateau: { nom: "Bateau", svg: c(`<path d="M50 6 L50 54 L86 54z" fill="${K.cr}"/><path d="M46 16 L46 54 L18 54z" fill="${K.or}"/><path d="M8 58 H92 L78 80 H22z" fill="${K.te}"/><circle cx="50" cy="69" r="5" fill="${K.mo}"/>`) },
     tricycle: { nom: "Tricycle", svg: c(`<rect x="8" y="22" width="52" height="8" rx="3" fill="${K.co}"/><rect x="12" y="30" width="44" height="40" rx="4" fill="${K.mo}"/><rect x="18" y="36" width="32" height="16" rx="3" fill="${K.ci}"/><path d="M56 56 H84 L90 70 H56z" fill="${K.te}"/><path d="M76 56 L82 36 H90" stroke="${K.en}" stroke-width="4" fill="none" stroke-linecap="round"/><circle cx="26" cy="76" r="12" fill="${K.en}"/><circle cx="26" cy="76" r="5" fill="${K.cr}"/><circle cx="80" cy="76" r="12" fill="${K.en}"/><circle cx="80" cy="76" r="5" fill="${K.cr}"/>`) },
@@ -87,6 +107,7 @@
     palette: [
       ["d:soleil", ["d:soleil", "d:lune", "d:etoile", "d:nuage", "d:arcenciel", "d:palmier", "d:fleur", "d:arbre", "d:volcan", "d:ile", "d:vague", "d:coquillage"]],
       ["d:tortue", ["d:tortue", "d:poisson", "d:crabe", "d:dauphin", "d:pieuvre", "d:coq", "d:buffle", "d:chien", "d:chat", "d:papillon", "d:singe", "d:oiseau"]],
+      ["d:content", ["d:content", "d:rigole", "d:emerveille", "d:calin", "d:miam", "d:dodo", "d:surpris", "d:cool", "d:timide", "d:fier", "d:triste", "d:grognon", "d:malade"]],
       ["d:isao", ["d:papa", "d:maman", "d:isao", "d:coeur", "d:avion", "d:bateau", "d:tricycle", "d:jeepney", "d:scooter", "d:sac", "d:tente", "d:maison", "d:temple", "d:lanterne"]],
       ["d:mangue", ["d:mangue", "d:banane", "d:coco", "d:riz", "d:nouilles", "d:pasteque", "d:glace", "d:ballon", "d:cerfvolant"]],
       ["😀", EMOJI]

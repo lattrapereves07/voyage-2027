@@ -230,13 +230,35 @@ window.CARNET_APP = (() => {
   }
 
   // ---------- Éditeur de page ----------
-  const HUMEURS = ["😀", "😂", "🤩", "🥰", "😋", "😴", "😮", "😎", "😢", "😡", "🤒", "🙈", "💪", "🐢", "🌊", "🍦"];
+  const HUMEURS = ["d:content", "d:rigole", "d:emerveille", "d:calin", "d:miam", "d:dodo", "d:surpris", "d:cool", "d:timide", "d:fier", "d:triste", "d:grognon", "d:malade", "d:tortue", "d:vague", "d:glace"];
+
+  // ---------- Lieu réel + météo du moment ----------
+  // Recherche d'un vrai endroit (OpenStreetMap). On ne garde que ville, pays et une position arrondie (~1 km).
+  const arrondi = (x) => Math.round(x * 100) / 100;
+  const villeDe = (a = {}) => a.city || a.town || a.village || a.municipality || a.suburb || a.county || a.state || "";
+  async function chercherLieux(q) {
+    const r = await fetch(`https://nominatim.openstreetmap.org/search?format=jsonv2&addressdetails=1&limit=6&accept-language=fr&q=${encodeURIComponent(q)}`);
+    if (!r.ok) throw new Error();
+    return (await r.json()).map((x) => ({ ville: villeDe(x.address) || x.name, pays: (x.address?.country_code || "").toUpperCase(), lat: +x.lat, lon: +x.lon, detail: x.display_name }));
+  }
+  async function lieuDepuisGps(lat, lon) {
+    const r = await fetch(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=14&accept-language=fr&lat=${lat}&lon=${lon}`);
+    const x = r.ok ? await r.json() : {};
+    return { ville: villeDe(x.address) || "Ici", pays: (x.address?.country_code || "").toUpperCase(), lat, lon };
+  }
+  async function meteoMaintenant(lat, lon) {
+    const r = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=temperature_2m,weather_code&timezone=auto`);
+    if (!r.ok) throw new Error();
+    const d = await r.json();
+    return { tz: d.timezone, temp: Math.round(d.current.temperature_2m), meteo: window.CARNET.meteoDepuisWmo(d.current.weather_code) };
+  }
 
   function editeur(opts = {}) {
     const br = opts.brouillon;
     const idBrouillon = br ? br.id : uid();
     const e = br ? { ...br.e, occupe: 0, fichiers: br.e.fichiers.map((f) => ({ ...f, apercu: URL.createObjectURL(f.vignetteBlob || f.blob) })), voix: br.e.voix ? { blob: br.e.voix.blob, apercu: URL.createObjectURL(br.e.voix.blob) } : null }
-      : { auteur: auteurDefaut(), titre: "", jour: aujISO(), lieu: A().lieuActuel() || "", texte: "", isao: [], gommettes: null, fichiers: [], voix: null, occupe: 0 };
+      : { auteur: auteurDefaut(), titre: "", jour: aujISO(), lieu: "", texte: "", isao: [], gommettes: null, fichiers: [], voix: null, occupe: 0, place: null, meteo: null, temp: null, tz: null };
+    if (!br) { const ic = A().ici && A().ici(); if (ic && !ic.avant && ic.lat != null) e.place = { ville: ic.nom, pays: ic.cc, lat: ic.lat, lon: ic.lon }; }
     const o = document.createElement("div");
     o.className = "atelier"; o.style.overflowY = "auto"; o.style.display = "block";
     document.body.appendChild(o);
@@ -247,7 +269,17 @@ window.CARNET_APP = (() => {
         <div class="atelier-haut"><button class="btn sec mini" id="eAnn">Annuler</button><b>${br ? "Brouillon" : "Nouvelle page"}</b><button class="btn corail mini" id="eOk" ${e.occupe ? "disabled" : ""}>Publier</button></div>
         <div class="chips">${["Louis", "Mathilde", "Tous les trois"].map((n) => `<button class="chip ${n === e.auteur ? "actif" : ""}" data-aut="${n}">${n}</button>`).join("")}</div>
         <label class="champ">Titre<input id="eT" value="${esc(e.titre)}" placeholder="Le jour où Isao a vu une tortue"></label>
-        <div class="deux"><label class="champ">Jour<input type="date" id="eJ" value="${e.jour}"></label><label class="champ">Lieu<input id="eL" value="${esc(e.lieu)}"></label></div>
+        <label class="champ">Jour<input type="date" id="eJ" value="${e.jour}"></label>
+        <section class="bloc e-lieu"><h3>Où ?</h3>
+          ${e.place ? `<div class="e-place">📍 <b>${esc(e.place.ville)}</b> ${window.CARNET.DRAPEAUX(e.place.pays)}<button class="lien-mini" id="eLChg">changer</button></div>` : ""}
+          <form class="e-cherche" id="eLF" ${e.place && !e.chLieu ? "hidden" : ""}><input id="eLQ" placeholder="Une ville, une plage, une adresse…" value="${esc(e.lieuQ || "")}"><button class="btn sec mini">Chercher</button></form>
+          <div id="eLR">${(e.lieuxTrouves || []).map((x, i) => `<button class="e-res" data-res="${i}"><b>${esc(x.ville)}</b> ${window.CARNET.DRAPEAUX(x.pays)}<small>${esc(x.detail)}</small></button>`).join("")}</div>
+          <button class="btn sec mini" id="eGps" ${e.place && !e.chLieu ? "hidden" : ""}>📍 Là où je suis</button>
+          <p class="petit">Les proches ne voient que la ville, jamais l'adresse.</p>
+          <h3 style="margin-top:.8rem">Météo ${e.meteoAuto ? `<small class="petit">(la vraie, à corriger si besoin)</small>` : ""}</h3>
+          <div class="chips">${Object.entries(window.CARNET.METEO).map(([k, [em, lib]]) => `<button class="chip ${e.meteo === k ? "actif" : ""}" data-met="${k}">${em} ${lib}</button>`).join("")}</div>
+          <label class="champ e-temp">Température<span><input id="eTp" inputmode="numeric" value="${e.temp ?? ""}"> °C</span></label>
+        </section>
         <label class="champ">Récit<textarea id="eX" rows="7" placeholder="Raconte…">${esc(e.texte)}</textarea></label>
 
         <section class="bloc"><h3>Photos & vidéos</h3>
@@ -259,7 +291,7 @@ window.CARNET_APP = (() => {
 
         <section class="bloc" style="background:#eefaf7"><h3>Le coin d'Isao</h3>
           <p class="petit">Comment tu te sens, Isao ? (jusqu'à 3)</p>
-          <div class="humeurs">${HUMEURS.map((h) => `<button data-hum="${h}" class="${e.isao.includes(h) ? "a" : ""}">${h}</button>`).join("")}</div>
+          <div class="humeurs">${HUMEURS.map((h) => `<button data-hum="${h}" class="${e.isao.includes(h) ? "a" : ""}" aria-label="${esc(window.GOMMETTES.dessins[h.slice(2)].nom)}">${window.GOMMETTES.mini(h)}</button>`).join("")}</div>
           <div class="rangee" style="margin-top:.8rem">
             <button class="son ${enreg ? "enreg" : ""}" id="eVoix">${enreg ? "⏹" : "🎙️"}</button>
             <span class="petit">${enreg ? "J'écoute Isao…" : e.voix ? "Voix d'Isao enregistrée" : "Un petit mot d'Isao ?"}</span>
@@ -285,6 +317,32 @@ window.CARNET_APP = (() => {
         e.isao = e.isao.includes(h) ? e.isao.filter((x) => x !== h) : [...e.isao, h].slice(-3);
         rendre();
       });
+      const choisirPlace = async (pl) => {
+        e.place = { ville: pl.ville, pays: pl.pays, lat: arrondi(pl.lat), lon: arrondi(pl.lon) };
+        e.chLieu = false; e.lieuxTrouves = []; e.lieuQ = ""; rendre();
+        let m = null; try { m = await meteoMaintenant(e.place.lat, e.place.lon); } catch { }
+        garder(); if (m) Object.assign(e, m, { meteoAuto: true }); rendre();
+      };
+      $("#eLF", o).onsubmit = async (ev) => {
+        ev.preventDefault(); garder(); const q = $("#eLQ", o).value.trim(); if (q.length < 2) return;
+        e.lieuQ = q; $("#eLR", o).innerHTML = `<p class="petit">Je cherche…</p>`;
+        try { e.lieuxTrouves = await chercherLieux(q); if (!e.lieuxTrouves.length) A().toast("Rien trouvé, essaie autrement"); }
+        catch { e.lieuxTrouves = []; A().toast("Pas de réseau : tu pourras ajouter le lieu plus tard"); }
+        rendre();
+      };
+      o.querySelectorAll("[data-res]").forEach((b) => b.onclick = () => { garder(); choisirPlace(e.lieuxTrouves[+b.dataset.res]); });
+      const lc = $("#eLChg", o); if (lc) lc.onclick = () => { garder(); e.chLieu = true; rendre(); setTimeout(() => { const i = $("#eLQ", o); if (i) i.focus(); }, 0); };
+      $("#eGps", o).onclick = () => {
+        garder();
+        if (!navigator.geolocation) return A().toast("Pas de GPS sur ce téléphone");
+        A().toast("Je cherche où on est…");
+        navigator.geolocation.getCurrentPosition(async (pos) => {
+          const { latitude: la, longitude: lo } = pos.coords;
+          let pl; try { pl = await lieuDepuisGps(la, lo); } catch { pl = { ville: "Ici", pays: "", lat: la, lon: lo }; }
+          choisirPlace(pl);
+        }, () => A().toast("Position indisponible"), { enableHighAccuracy: false, timeout: 15000, maximumAge: 600000 });
+      };
+      o.querySelectorAll("[data-met]").forEach((b) => b.onclick = () => { garder(); e.meteo = e.meteo === b.dataset.met ? null : b.dataset.met; rendre(); });
       o.querySelectorAll("[data-supf]").forEach((b) => b.onclick = () => { garder(); e.fichiers.splice(+b.dataset.supf, 1); rendre(); });
       $("#eF", o).onchange = async (ev) => {
         garder();
@@ -313,7 +371,8 @@ window.CARNET_APP = (() => {
         if (e.voix) fichiers.push({ genre: "audio", blob: e.voix.blob, type: e.voix.blob.type || "audio/webm", legende: "La voix d'Isao" });
         await attenteMettre({
           client_id: uid(), cree: Date.now(), fichiers,
-          post: { auteur: e.auteur, titre: e.titre.trim(), jour: e.jour, lieu: e.lieu.trim(), texte: e.texte.trim(), isao: e.isao, gommettes: e.gommettes }
+          post: { auteur: e.auteur, titre: e.titre.trim(), jour: e.jour, lieu: e.place ? e.place.ville : (e.lieu || "").trim(), texte: e.texte.trim(), isao: e.isao, gommettes: e.gommettes,
+            ...(e.place ? { ville: e.place.ville, pays: e.place.pays, lat: e.place.lat, lon: e.place.lon } : {}), tz: e.tz, meteo: e.meteo, temp: e.temp }
         });
         if (br) await brouillonSuppr(idBrouillon);
         fermer(); opts.apres && opts.apres();
@@ -324,9 +383,12 @@ window.CARNET_APP = (() => {
     };
     const garder = () => {
       const g = (id) => { const el = $(id, o); return el ? el.value : null; };
-      e.titre = g("#eT") ?? e.titre; e.jour = g("#eJ") || e.jour; e.lieu = g("#eL") ?? e.lieu; e.texte = g("#eX") ?? e.texte;
+      e.titre = g("#eT") ?? e.titre; e.jour = g("#eJ") || e.jour; e.texte = g("#eX") ?? e.texte;
+      const tp = g("#eTp"); if (tp !== null) e.temp = tp.trim() === "" || isNaN(+tp.replace(",", ".")) ? null : Math.round(+tp.replace(",", "."));
     };
     rendre();
+    // Météo réelle proposée d'emblée pour le lieu actuel
+    if (e.place && !e.meteo && !br) meteoMaintenant(e.place.lat, e.place.lon).then((m) => { garder(); Object.assign(e, m, { meteoAuto: true }); if (o.isConnected) rendre(); }).catch(() => {});
     if (opts.photo) setTimeout(() => { const f = $("#eF", o); if (f) f.click(); }, 0);
   }
 

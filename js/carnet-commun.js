@@ -22,6 +22,16 @@ window.CARNET = (() => {
     return d;
   }
 
+  // Météo simple : code → [emoji, libellé]
+  const METEO = { soleil: ["☀️", "Soleil"], eclaircies: ["🌤️", "Soleil et nuages"], nuages: ["☁️", "Nuageux"], averses: ["🌦️", "Soleil et averses"],
+    pluie: ["🌧️", "Pluie"], orage: ["⛈️", "Orage"], brume: ["🌫️", "Brume"] };
+  // Code météo Open-Meteo (WMO) → code simple
+  const meteoDepuisWmo = (c) => c <= 1 ? "soleil" : c === 2 ? "eclaircies" : c === 3 ? "nuages" : c <= 48 ? "brume" : c >= 95 ? "orage" : (c >= 80 && c <= 82) ? "averses" : "pluie";
+  const heureA = (tz) => { try { return new Date().toLocaleTimeString("fr-FR", { timeZone: tz, hour: "2-digit", minute: "2-digit" }); } catch { return ""; } };
+  // Heures « en direct » : toutes les 20 s
+  setInterval(() => document.querySelectorAll("[data-heure-tz]").forEach((el) => { el.textContent = heureA(el.dataset.heureTz); }), 20000);
+  const DRAPEAUX = (cc) => cc && /^[A-Z]{2}$/.test(cc) ? String.fromCodePoint(...[...cc].map((c) => 127397 + c.charCodeAt(0))) : "";
+
   const urlMedia = (chemin) => `${C.url}/storage/v1/object/public/${C.bucket}/${chemin}`;
 
   const fmtJour = (iso) => new Date(iso + "T12:00:00").toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" });
@@ -39,20 +49,21 @@ window.CARNET = (() => {
       const vign = m.vignetteLocal || (m.vignette ? urlMedia(m.vignette) : "");
       return m.type === "video"
         ? `<video crossorigin="anonymous" src="${esc(src)}" ${vign ? `poster="${esc(vign)}"` : ""} controls playsinline preload="none"></video>`
-        : `<img crossorigin="anonymous" src="${esc(src)}" alt="" loading="lazy">`;
+        : `<img crossorigin="anonymous" src="${esc(src)}" alt="" loading="lazy" data-zoom>`;
     }).join("");
     const compte = {};
     (p.reactions || []).forEach((r) => { compte[r.emoji] = (compte[r.emoji] || 0) + 1; });
     const coms = (p.commentaires || []).slice().sort((a, b) => a.created_at.localeCompare(b.created_at));
     return `<article class="page-carnet" data-post="${esc(p.id || "")}">
-      <div class="pc-date">${esc(fmtJour(p.jour))}${p.lieu ? ` · 📍 ${esc(p.lieu)}` : ""}</div>
+      <div class="pc-date">${esc(fmtJour(p.jour))}${(p.ville || p.lieu) ? ` · 📍 ${esc(p.ville || p.lieu)}${p.pays ? " " + DRAPEAUX(p.pays) : ""}` : ""}</div>
+      ${p.meteo || p.temp != null || p.tz ? `<div class="pc-meteo">${p.meteo && METEO[p.meteo] ? `<span title="${METEO[p.meteo][1]}">${METEO[p.meteo][0]} ${METEO[p.meteo][1]}</span>` : ""}${p.temp != null ? `<span>🌡️ ${Math.round(p.temp)} °C</span>` : ""}${p.tz ? `<span>🕐 <b data-heure-tz="${esc(p.tz)}">${heureA(p.tz)}</b> là-bas en ce moment</span>` : ""}</div>` : ""}
       ${p.titre ? `<h2 class="pc-titre">${esc(p.titre)}</h2>` : ""}
       <div class="pc-auteur">par ${esc(p.auteur)}${enAttente ? ' · <span class="pc-attente">⏳ en attente de réseau</span>' : ""}</div>
       ${p.texte ? `<div class="pc-texte">${texteEnParagraphes(p.texte)}</div>` : ""}
       ${medias ? `<div class="pc-medias n${Math.min((p.medias || []).filter((m) => m.type !== "audio").length, 3)}">${medias}</div>` : ""}
       ${voix}
       ${p.gommettes && p.gommettes.items && p.gommettes.items.length ? `<div class="pc-gommettes">${window.GOMMETTES.rendre(p.gommettes)}</div>` : ""}
-      ${p.isao && p.isao.length ? `<div class="pc-isao"><span class="pc-isao-lib">Isao se sent</span><span class="pc-isao-em">${p.isao.map(esc).join(" ")}</span></div>` : ""}
+      ${p.isao && p.isao.length ? `<div class="pc-isao"><span class="pc-isao-lib">Isao se sent</span><span class="pc-isao-em">${p.isao.map((h) => window.GOMMETTES && window.GOMMETTES.estDessin(h) ? `<span class="pc-hum" title="${esc(window.GOMMETTES.dessins[h.slice(2)].nom)}">${window.GOMMETTES.mini(h)}</span>` : esc(h)).join(" ")}</span></div>` : ""}
       ${enAttente ? "" : `
       <div class="pc-reactions">${window.CARNET_CFG.reactions.map((e) => `<button class="pc-reac ${compte[e] ? "a" : ""}" data-reac="${e}">${e}${compte[e] ? ` <b>${compte[e]}</b>` : ""}</button>`).join("")}</div>
       <div class="pc-coms">
@@ -69,6 +80,10 @@ window.CARNET = (() => {
 
   // Réactions et commentaires (pour tout le monde)
   function brancher(conteneur, { nomParDefaut = "", apres } = {}) {
+    conteneur.querySelectorAll(".pc-medias img[data-zoom]").forEach((img) => img.onclick = () => {
+      const imgs = [...img.closest(".pc-medias").querySelectorAll("img[data-zoom]")];
+      visionneuse(imgs.map((i) => i.src), imgs.indexOf(img));
+    });
     const nomMemo = () => localStorage.getItem("carnet-nom") || nomParDefaut;
     conteneur.querySelectorAll(".pc-form input[name=nom]").forEach((i) => { if (!i.value) i.value = nomMemo(); });
     conteneur.querySelectorAll("[data-reac]").forEach((b) => b.onclick = async () => {
@@ -94,10 +109,25 @@ window.CARNET = (() => {
     });
   }
 
+  // Photos en grand, on fait défiler avec le doigt
+  function visionneuse(srcs, depart = 0) {
+    const v = document.createElement("div");
+    v.className = "visionneuse";
+    v.innerHTML = `<div class="vz-bande">${srcs.map((s) => `<div class="vz-case"><img src="${esc(s)}" alt=""></div>`).join("")}</div>
+      <button class="vz-fermer" aria-label="Fermer">✕</button>${srcs.length > 1 ? `<div class="vz-compte"><span>${depart + 1}</span> / ${srcs.length}</div>` : ""}`;
+    document.body.appendChild(v); document.body.style.overflow = "hidden";
+    const bande = v.querySelector(".vz-bande");
+    requestAnimationFrame(() => { bande.scrollLeft = depart * bande.clientWidth; });
+    bande.onscroll = () => { const c = v.querySelector(".vz-compte span"); if (c) c.textContent = Math.round(bande.scrollLeft / bande.clientWidth) + 1; };
+    const fermer = () => { v.remove(); document.body.style.overflow = ""; window.removeEventListener("popstate", fermer); };
+    v.querySelector(".vz-fermer").onclick = () => history.back();
+    history.pushState({ vz: 1 }, ""); window.addEventListener("popstate", fermer); // le bouton retour du téléphone ferme
+  }
+
   function alerteDouce(el, msg) {
     const s = document.createElement("div"); s.className = "pc-alerte"; s.textContent = msg;
     el.after(s); setTimeout(() => s.remove(), 2500);
   }
 
-  return { rest, chargerPosts, famille, urlMedia, rendrePost, brancher, esc };
+  return { rest, chargerPosts, famille, urlMedia, rendrePost, brancher, esc, METEO, meteoDepuisWmo, visionneuse, DRAPEAUX };
 })();
