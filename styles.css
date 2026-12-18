@@ -455,3 +455,5 @@ html, body { background: var(--grain), var(--papier); }
 .sac-ajout { display: flex; gap: .4rem; margin-top: .55rem; }
 .sac-ajout input { flex: 1; min-width: 0; border: 0; box-shadow: inset 0 0 0 2px rgba(16,38,46,.13); border-radius: 10px; padding: .5rem .6rem; font: inherit; background: #fff; }
 .sac-ajout button { border: 0; width: 42px; border-radius: 10px; background: #2a9d6f; color: #fff; font-size: 1.4rem; }
+.sac-modif { margin: .2rem 0 .6rem; }
+.sac-modif .sac-del { width: auto; padding: 0 .7rem; background: #c9503c; font-size: .9rem; }

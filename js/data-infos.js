@@ -69,7 +69,7 @@ window.RAPPELS_DEFAUT = [
   { id: "r4", titre: "Billet de sortie des Philippines", date: "2026-12-24", cat: "papiers", note: "Sortie envisagée vers le Vietnam ~22 janv. Option : réservation temporaire ou billet modifiable." },
   { id: "r5", titre: "Première nuit à Cebu", date: "2026-12-24", cat: "logement", note: "" },
   { id: "r6", titre: "Copies numériques des passeports (hors ligne aussi)", date: "2026-12-22", cat: "papiers", note: "" },
-  { id: "r7", titre: "Trousse santé d'Isao + avis médecin / vaccins", date: "2026-12-20", cat: "sante", note: "" },
+  { id: "r7", titre: "Trousse santé d'Isao", date: "2026-12-20", cat: "sante", note: "" },
   { id: "r8", titre: "Télécharger les voix hors ligne sur Android (vietnamien, cantonais, filipino)", date: "2026-12-20", cat: "appli", note: "Paramètres > Synthèse vocale > Google > Installer les données vocales." },
   { id: "r9", titre: "Adaptateur prise anglaise (type G) pour Hong Kong", date: "2026-12-22", cat: "materiel", note: "" },
   { id: "r10", titre: "Remplir l'eTravel Philippines (72 h avant l'arrivée)", date: "2026-12-29", cat: "papiers", note: "Gratuit, site officiel uniquement : etravel.gov.ph. À faire depuis Hong Kong." },

@@ -40,6 +40,7 @@
       if (!s) return defaut();
       const d = defaut();
       // Ajoute les nouveaux rappels de base apparus dans une mise à jour de l'appli
+      s.rappels.forEach((r) => { if (r.id === "r7" && /vaccins/.test(r.titre)) r.titre = "Trousse santé d'Isao"; });
       const ids = new Set(s.rappels.map((r) => r.id));
       d.rappels.forEach((r) => { if (!ids.has(r.id) && !(s.rappelsSupprimes || []).includes(r.id)) s.rappels.push(r); });
       if (s.valise) { const vids = new Set(s.valise.map((v) => v.id)); d.valise.forEach((v) => { if (!vids.has(v.id) && !(s.valiseSupprimes || []).includes(v.id)) s.valise.push(v); }); }
@@ -774,7 +775,7 @@
 
   // ---------- Nos affaires (partagées entre les téléphones) ----------
   const QUI_SAC = [["tous", "Tout le monde"], ["papa", "Louis"], ["maman", "Mathilde"], ["isao", "Isao"]];
-  let _sacEnvoi = null, _sacMode = "grand";
+  let _sacEnvoi = null, _sacMode = "grand", _sacEdit = null;
   function sacSynchro(zone) {
     clearTimeout(_sacEnvoi);
     _sacEnvoi = setTimeout(async () => {
@@ -801,7 +802,8 @@
         if (etape && !items.length) return "";
         return `<section class="bloc sac-groupe"><h3>${av(q)}${nom}</h3>
           ${items.map((x) => `<div class="sac-ligne ${x[cle] ? "fait" : ""}"><label><input type="checkbox" data-c="${x.id}" ${x[cle] ? "checked" : ""}><span>${esc(x.t)}</span></label>
-            <button class="sac-etoile ${x.ess ? "on" : ""}" data-e="${x.id}" aria-label="Essentiel">${x.ess ? "⭐" : "☆"}</button>${etape ? "" : `<button class="sac-sup" data-s="${x.id}" aria-label="Retirer">✕</button>`}</div>`).join("")}
+            <button class="sac-etoile ${x.ess ? "on" : ""}" data-e="${x.id}" aria-label="Essentiel">${x.ess ? "⭐" : "☆"}</button>${etape ? "" : `<button class="sac-sup" data-m="${x.id}" aria-label="Modifier">✏️</button>`}</div>
+            ${_sacEdit === x.id ? `<form class="sac-ajout sac-modif" data-f="${x.id}"><input maxlength="80" value="${esc(x.t)}"><button aria-label="Enregistrer">✓</button><button type="button" class="sac-del" data-s="${x.id}">Supprimer</button></form>` : ""}`).join("")}
           ${etape ? "" : `<form class="sac-ajout" data-a="${q}"><input maxlength="80" placeholder="Ajouter…"><button aria-label="Ajouter">+</button></form>`}
         </section>`;
       }).join("") || `<p class="vide">Aucun ⭐</p>`}
@@ -811,7 +813,9 @@
     z.querySelectorAll("[data-mode]").forEach((b) => b.onclick = () => { _sacMode = b.dataset.mode; ongletValise(z); });
     z.querySelectorAll("[data-c]").forEach((c) => c.onchange = () => maj(trouve(c.dataset.c), { [cle]: c.checked }));
     z.querySelectorAll("[data-e]").forEach((b) => b.onclick = () => { const x = trouve(b.dataset.e); maj(x, { ess: !x.ess }); });
-    z.querySelectorAll("[data-s]").forEach((b) => b.onclick = () => maj(trouve(b.dataset.s), { del: true }));
+    z.querySelectorAll("[data-m]").forEach((b) => b.onclick = () => { _sacEdit = _sacEdit === b.dataset.m ? null : b.dataset.m; ongletValise(z); const i = z.querySelector("[data-f] input"); if (i) i.focus(); });
+    z.querySelectorAll("[data-f]").forEach((f) => f.onsubmit = (ev) => { ev.preventDefault(); const t = f.querySelector("input").value.trim(); _sacEdit = null; if (t) maj(trouve(f.dataset.f), { t }); else ongletValise(z); });
+    z.querySelectorAll("[data-s]").forEach((b) => b.onclick = () => { const x = trouve(b.dataset.s); if (!confirm(`Supprimer « ${x.t} » ?`)) return; _sacEdit = null; maj(x, { del: true }); });
     z.querySelectorAll("[data-a]").forEach((f) => f.onsubmit = (ev) => {
       ev.preventDefault(); const t = f.querySelector("input").value.trim(); if (!t) return;
       etat.sac.push({ id: "u" + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), qui: f.dataset.a, t, ess: false, ok: false, ok2: false, m: Date.now() });
@@ -1024,7 +1028,7 @@
   };
 
   // ---------- Hors ligne ----------
-  const VERSION = "0.22.0";
+  const VERSION = "0.23.0";
   const majReseau = () => { $("#horsLigne").hidden = navigator.onLine; };
   window.addEventListener("online", majReseau); window.addEventListener("offline", majReseau); majReseau();
   if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
