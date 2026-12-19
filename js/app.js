@@ -708,12 +708,12 @@
     zone.innerHTML = `
       <div class="chips">${cats.map((c) => { const C = window.CATEGORIES.find((x) => x.id === c); return `<button class="chip ${c === ui.isaoCat ? "actif" : ""}" data-icat="${c}">${C.emoji}</button>`; }).join("")}</div>
       <div class="bulle" id="bulle">Touche une image !</div>
-      <div class="jeu">${ms.map((m, i) => `<button data-j="${i}" aria-label="${esc(m.fr)}">${m.e}</button>`).join("")}</div>`;
+      <div class="jeu">${ms.map((m, i) => `<button data-j="${i}" aria-label="${esc(m.fr)}"><span class="jeu-e">${m.e}</span><span class="jeu-fr">${esc(m.fr)}</span></button>`).join("")}</div>`;
     zone.querySelectorAll("[data-icat]").forEach((b) => b.onclick = () => { ui.isaoCat = b.dataset.icat; rendre(); });
     zone.querySelectorAll("[data-j]").forEach((b) => b.onclick = () => {
       const m = ms[+b.dataset.j];
       b.classList.remove("saute"); void b.offsetWidth; b.classList.add("saute");
-      $("#bulle").innerHTML = `${esc(m[lang].t)}${etat.son ? "" : `<small>« ${esc(m[lang].ph)} »</small>`}`;
+      $("#bulle").innerHTML = `${esc(m[lang].t)}<small>${esc(m.fr)}${etat.son ? "" : ` · « ${esc(m[lang].ph)} »`}</small>`;
       parler(lang, m);
     });
   }
@@ -1051,7 +1051,7 @@
   };
 
   // ---------- Hors ligne ----------
-  const VERSION = "0.29.0";
+  const VERSION = "0.30.0";
   const majReseau = () => { $("#horsLigne").hidden = navigator.onLine; };
   window.addEventListener("online", majReseau); window.addEventListener("offline", majReseau); majReseau();
   if ("serviceWorker" in navigator) {

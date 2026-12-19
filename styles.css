@@ -467,3 +467,6 @@ html, body { background: var(--grain), var(--papier); }
 .chap-titre { display: flex; align-items: baseline; gap: .5rem; flex-wrap: wrap; margin: 1.4rem .2rem .5rem; padding-bottom: .3rem; border-bottom: 2px dashed #e0cfb2; }
 .chap-titre span { font-size: 1.4rem; } .chap-titre b { font: 700 1.35rem/1.1 Fredoka, sans-serif; color: #0b7a8a; } .chap-titre small { color: #7b5a36; }
 .chap-titre .lien-mini { margin-left: auto; }
+.jeu button { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .15rem; padding: .3rem; }
+.jeu-e { font-size: 3rem; line-height: 1.05; }
+.jeu-fr { font-family: var(--main, inherit); font-size: .95rem; line-height: 1.1; color: var(--encre); text-align: center; overflow-wrap: anywhere; }
