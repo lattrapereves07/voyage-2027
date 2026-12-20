@@ -1,7 +1,7 @@
 // Service worker : l'appli entière est gardée sur le téléphone, sans date d'expiration.
 // Elle marche hors ligne même après des jours ou des semaines sans l'ouvrir.
 // Pour publier une mise à jour : changer VERSION.
-const VERSION = "v0.30.0";
+const VERSION = "v0.31.0";
 const CACHE = "voyage2027-" + VERSION;
 const FICHIERS = [
   "./", "index.html", "styles.css", "manifest.webmanifest",
@@ -18,7 +18,7 @@ self.addEventListener("install", (e) => {
     try {
       const idx = await (await fetch("audio/index.json", { cache: "no-store" })).json();
       await c.put("audio/index.json", new Response(JSON.stringify(idx), { headers: { "Content-Type": "application/json" } }));
-      await c.addAll([...new Set(Object.values(idx))]);
+      await c.addAll([...new Set(Object.values(idx))].map((u) => new Request(u, { cache: "reload" })));
     } catch { /* pas encore de voix */ }
   }).then(() => self.skipWaiting()));
 });
