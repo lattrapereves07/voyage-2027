@@ -95,7 +95,7 @@ window.CARNET = (() => {
       ${enAttente ? "" : `
       <div class="pc-reactions">${window.CARNET_CFG.reactions.map((e) => `<button class="pc-reac ${compte[e] ? "a" : ""}" data-reac="${e}">${e}${compte[e] ? ` <b>${compte[e]}</b>` : ""}</button>`).join("")}</div>
       <div class="pc-coms">
-        ${coms.map((c) => `<div class="pc-com"><b>${esc(c.nom)}</b> <span class="pc-quand">${esc(fmtQuand(c.created_at))}</span>${estFamille ? ` <button class="pc-sup" data-supcom="${esc(c.id)}" aria-label="Supprimer">✕</button>` : ""}<div>${esc(c.texte)}</div></div>`).join("")}
+        ${coms.map((c) => `<div class="pc-com"><b>${esc(c.nom)}</b> <span class="pc-quand">${esc(fmtQuand(c.created_at))}</span>${estFamille ? ` <button class="pc-sup" data-supcom="${esc(c.id)}" aria-label="Supprimer">✕</button>` : ""}<div>${esc(c.texte)}</div>${reacCom(c, estFamille)}</div>`).join("")}
         <button class="pc-ecrire" data-ecrire>💬 Écrire un mot</button>
         <form class="pc-form" data-form="${esc(p.id)}" hidden>
           <input name="nom" placeholder="Ton prénom" maxlength="60" required>
@@ -105,6 +105,15 @@ window.CARNET = (() => {
       </div>`}
       ${estFamille && p.id && !enAttente ? `<button class="pc-supposte" data-suppost="${esc(p.id)}">supprimer cette page</button>` : ""}
     </div></article>`;
+  }
+
+  // Réactions de la famille sur un commentaire (Louis, Mathilde, Isao) : visibles par tous, posées seulement depuis l'appli
+  const ORDRE_FAM = ["papa", "maman", "isao"];
+  function reacCom(c, estFamille) {
+    const r = c.reac || {}, qui = ORDRE_FAM.filter((q) => r[q]);
+    if (!qui.length && !estFamille) return "";
+    const G = window.GOMMETTES;
+    return `<div class="pc-com-reac">${qui.map((q) => `<span class="pc-cr" title="${esc(G && G.NOMS ? G.NOMS[q] : q)}">${G ? `<svg viewBox="-4 -4 108 108">${G.avatar(G.cfgAvatar(q))}</svg>` : ""}${esc(r[q])}</span>`).join("")}${estFamille ? `<button class="pc-cr-plus" data-reacom="${esc(c.id)}" aria-label="Réagir">♡</button>` : ""}</div>`;
   }
 
   // Réactions et commentaires (pour tout le monde)

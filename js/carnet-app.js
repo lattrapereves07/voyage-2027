@@ -212,6 +212,23 @@ window.CARNET_APP = (() => {
       vue.querySelectorAll("[data-supcom]").forEach((b) => b.onclick = async () => {
         try { await window.CARNET.famille(code(), "supprimer_commentaire", { id: b.dataset.supcom }); charger(); } catch (e) { A().toast(e.message); }
       });
+      vue.querySelectorAll("[data-reacom]").forEach((b) => b.onclick = () => {
+        const zone = b.parentElement, deja = zone.nextElementSibling;
+        if (deja && deja.classList.contains("reacom-choix")) { deja.remove(); return; }
+        let qui = localStorage.getItem("reacom-qui") || (auteurDefaut() === "Mathilde" ? "maman" : "papa");
+        const d = document.createElement("div"); d.className = "reacom-choix";
+        const dessiner = () => {
+          d.innerHTML = `<div class="chips">${[["papa", "Louis"], ["maman", "Mathilde"], ["isao", "Isao"]].map(([k, n]) => `<button class="chip ${k === qui ? "actif" : ""}" data-q="${k}">${n}</button>`).join("")}</div>
+            <div class="reacom-em">${["❤️", "😂", "🥰", "😮", "👏", "🙏"].map((e) => `<button data-e="${e}">${e}</button>`).join("")}</div>`;
+          d.querySelectorAll("[data-q]").forEach((x) => x.onclick = () => { qui = x.dataset.q; localStorage.setItem("reacom-qui", qui); dessiner(); });
+          d.querySelectorAll("[data-e]").forEach((x) => x.onclick = async () => {
+            d.querySelectorAll("button").forEach((y) => y.disabled = true);
+            try { await window.CARNET.famille(code(), "reac_com", { id: b.dataset.reacom, qui, emoji: x.dataset.e }); charger(); }
+            catch (e) { A().toast(navigator.onLine ? e.message : "Pas de réseau"); d.remove(); }
+          });
+        };
+        dessiner(); zone.after(d);
+      });
     };
     async function charger() {
       if (!navigator.onLine) return;

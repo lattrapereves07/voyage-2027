@@ -158,6 +158,18 @@ Deno.serve(async (req) => {
       return error ? json({ erreur: error.message }, 500) : json({ ok: true });
     }
 
+    case "reac_com": {
+      // Réaction de la famille (Louis, Mathilde, Isao) sur un commentaire : une par personne, la même la retire
+      const qui = String(corps.qui || ""), emoji = String(corps.emoji || "");
+      if (!["papa", "maman", "isao"].includes(qui) || [...emoji].length > 4 || !emoji) return json({ erreur: "Réaction invalide" }, 400);
+      const { data: c } = await db.from("commentaires").select("reac").eq("id", corps.id).single();
+      if (!c) return json({ erreur: "Commentaire introuvable" }, 404);
+      const reac = { ...(c.reac || {}) } as Record<string, string>;
+      if (reac[qui] === emoji) delete reac[qui]; else reac[qui] = emoji;
+      const { error } = await db.from("commentaires").update({ reac }).eq("id", corps.id);
+      return error ? json({ erreur: error.message }, 500) : json({ reac });
+    }
+
     case "supprimer_commentaire": {
       const { error } = await db.from("commentaires").delete().eq("id", corps.id);
       return error ? json({ erreur: error.message }, 500) : json({ ok: true });

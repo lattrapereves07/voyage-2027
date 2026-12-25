@@ -477,6 +477,7 @@ html, body { background: var(--grain), var(--papier); }
 .info-carte:nth-child(odd) { transform: rotate(-.3deg); } .info-carte:nth-child(even) { transform: rotate(.25deg); }
 .info-carte h3 { display: flex; gap: .5rem; align-items: center; margin: 0 0 .35rem; font-size: 1rem; }
 .info-carte ul { margin: 0; padding-left: 1.9rem; } .info-carte li { margin: .15rem 0; line-height: 1.35; }
-.info-tel { display: inline-block; margin: .45rem 0 0 1.9rem; font-weight: 700; color: var(--lagon); text-decoration: none; }
+.info-actions { display: flex; gap: 1.2rem; margin: .45rem 0 0 1.9rem; }
+.info-tel { display: inline-block; font-weight: 700; color: var(--lagon); text-decoration: none; }
 .acc-infos .info-carte { background: var(--sable); }
 .info-passe { opacity: .6; margin-top: .8rem; } .info-passe summary { cursor: pointer; font-weight: 700; padding: .4rem 0; }

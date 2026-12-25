@@ -318,7 +318,7 @@
   const jourLocal = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
   const jourInfo = (j) => new Date(j + "T12:00:00").toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" }).replace(/^\w/, (c) => c.toUpperCase()).replace(/ 1 /, " 1er ");
   const infoHTML = (x) => `<div class="info-carte"><h3><span>${esc(x.icone || "📌")}</span>${esc(x.titre)}</h3>
-    <ul>${(x.lignes || []).map((l) => `<li>${esc(l)}</li>`).join("")}</ul>${x.tel ? `<a class="info-tel" href="tel:${esc(x.tel)}">📞 Appeler</a>` : ""}</div>`;
+    <ul>${(x.lignes || []).map((l) => `<li>${esc(l)}</li>`).join("")}</ul>${x.adresse || x.tel ? `<div class="info-actions">${x.adresse ? `<a class="info-tel" href="https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(x.adresse)}" target="_blank" rel="noopener">🗺️ Itinéraire</a>` : ""}${x.tel ? `<a class="info-tel" href="tel:${esc(x.tel)}">📞 Appeler</a>` : ""}</div>` : ""}</div>`;
   function infosParJour(items) {
     const g = new Map(); items.forEach((x) => { if (!g.has(x.jour)) g.set(x.jour, []); g.get(x.jour).push(x); });
     return [...g.entries()];
@@ -1094,7 +1094,7 @@
   };
 
   // ---------- Hors ligne ----------
-  const VERSION = "0.32.0";
+  const VERSION = "0.33.0";
   const majReseau = () => { $("#horsLigne").hidden = navigator.onLine; };
   window.addEventListener("online", majReseau); window.addEventListener("offline", majReseau); majReseau();
   if ("serviceWorker" in navigator) {

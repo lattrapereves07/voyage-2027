@@ -156,3 +156,12 @@ figure.pc-gommettes { background: #fff; padding: 0 0 .1rem; }
 .pc-reactions, .pc-medias, .pc-voix, .pc-gommettes { clear: both; }
 .pc-com { border-radius: 2px; box-shadow: 1px 4px 7px -4px rgba(58,42,16,.45); transform: rotate(-.8deg); max-width: 92%; }
 .pc-com:nth-child(even) { transform: rotate(.7deg); margin-left: auto; background: var(--grain), #fff8e6; }
+
+/* Réactions de la famille sur les commentaires */
+.pc-com-reac { display: flex; flex-wrap: wrap; gap: .3rem; align-items: center; margin-top: .3rem; }
+.pc-cr { display: inline-flex; align-items: center; gap: .1rem; background: #fff6e6; border-radius: 999px; padding: .05rem .4rem .05rem .1rem; font-size: .95rem; }
+.pc-cr svg { width: 1.5rem; height: 1.5rem; }
+.pc-cr-plus { border: 0; background: none; font-size: 1.15rem; color: #c25b4a; padding: 0 .3rem; cursor: pointer; }
+.reacom-choix { background: #fff; border-radius: 12px; padding: .5rem; margin: -.2rem 0 .5rem; box-shadow: 1px 4px 10px -4px rgba(58,42,16,.45); }
+.reacom-choix .chips { margin-bottom: .35rem; }
+.reacom-em { display: flex; gap: .2rem; flex-wrap: wrap; } .reacom-em button { border: 0; background: #f5efe3; border-radius: 10px; font-size: 1.2rem; padding: .2rem .35rem; }
