@@ -470,3 +470,13 @@ html, body { background: var(--grain), var(--papier); }
 .jeu button { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .15rem; padding: .3rem; }
 .jeu-e { font-size: 3rem; line-height: 1.05; }
 .jeu-fr { font-family: var(--main, inherit); font-size: .95rem; line-height: 1.1; color: var(--encre); text-align: center; overflow-wrap: anywhere; }
+
+/* Infos utiles (vols, navettes, hôtels) */
+.info-jour h2 { font-size: 1.05rem; margin: .2rem 0 .6rem; }
+.info-carte { background: #fff; border-radius: 16px; padding: .75rem .9rem; margin-bottom: .55rem; box-shadow: 0 1px 0 rgba(0,0,0,.06); }
+.info-carte:nth-child(odd) { transform: rotate(-.3deg); } .info-carte:nth-child(even) { transform: rotate(.25deg); }
+.info-carte h3 { display: flex; gap: .5rem; align-items: center; margin: 0 0 .35rem; font-size: 1rem; }
+.info-carte ul { margin: 0; padding-left: 1.9rem; } .info-carte li { margin: .15rem 0; line-height: 1.35; }
+.info-tel { display: inline-block; margin: .45rem 0 0 1.9rem; font-weight: 700; color: var(--lagon); text-decoration: none; }
+.acc-infos .info-carte { background: var(--sable); }
+.info-passe { opacity: .6; margin-top: .8rem; } .info-passe summary { cursor: pointer; font-weight: 700; padding: .4rem 0; }

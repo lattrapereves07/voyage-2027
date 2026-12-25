@@ -81,6 +81,12 @@ Deno.serve(async (req) => {
       return error ? json({ erreur: error.message }, 500) : json({ items });
     }
 
+    case "infos": {
+      // Infos pratiques (vols, hôtels, navettes) : écrites par Claude, lues par la famille
+      const { data: ligne } = await db.from("sac").select("items, maj").eq("id", 3).maybeSingle();
+      return json({ items: (ligne?.items as any[]) || [], maj: ligne?.maj || null });
+    }
+
     case "preparer": {
       // Renvoie une URL d'envoi signée pour chaque fichier
       const fichiers = Array.isArray(corps.fichiers) ? corps.fichiers.slice(0, 20) : [];

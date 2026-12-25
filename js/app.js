@@ -179,7 +179,7 @@
 
   // ---------- Navigation ----------
   const vue = $("#vue");
-  let ui = { langMode: null, cat: null, index: 0, recapOnglet: "rappels", quiz: null, isaoCat: "nature" };
+  let ui = { langMode: null, cat: null, index: 0, recapOnglet: "infos", quiz: null, isaoCat: "nature" };
 
   function route() {
     const [, page = "accueil"] = location.hash.split("/");
@@ -298,15 +298,50 @@
     </g>
   </svg>`;
 
+  // ---------- Infos utiles (vols, hôtels, navettes) : préparées par Claude, lues avec le code famille, gardées hors ligne ----------
+  const CLE_INFOS = "infos-pratiques";
+  const infosListe = () => ((JSON.parse(localStorage.getItem(CLE_INFOS) || "null") || {}).items || [])
+    .slice().sort((a, b) => (a.jour + (a.heure || "")).localeCompare(b.jour + (b.heure || "")));
+  let _infosT = 0;
+  async function chargerInfos(force) {
+    const c = localStorage.getItem("carnet-code");
+    if (!c || !navigator.onLine || (!force && Date.now() - _infosT < 60000)) return;
+    _infosT = Date.now();
+    try {
+      const r = await window.CARNET.famille(c, "infos");
+      if (r && Array.isArray(r.items)) {
+        const avant = localStorage.getItem(CLE_INFOS), neuf = JSON.stringify({ items: r.items, maj: r.maj });
+        if (avant !== neuf) { localStorage.setItem(CLE_INFOS, neuf); if (!document.querySelector("#overlay:not([hidden])")) rendre(); }
+      }
+    } catch { /* hors ligne : on garde la copie du téléphone */ }
+  }
+  const jourLocal = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  const jourInfo = (j) => new Date(j + "T12:00:00").toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" }).replace(/^\w/, (c) => c.toUpperCase()).replace(/ 1 /, " 1er ");
+  const infoHTML = (x) => `<div class="info-carte"><h3><span>${esc(x.icone || "📌")}</span>${esc(x.titre)}</h3>
+    <ul>${(x.lignes || []).map((l) => `<li>${esc(l)}</li>`).join("")}</ul>${x.tel ? `<a class="info-tel" href="tel:${esc(x.tel)}">📞 Appeler</a>` : ""}</div>`;
+  function infosParJour(items) {
+    const g = new Map(); items.forEach((x) => { if (!g.has(x.jour)) g.set(x.jour, []); g.get(x.jour).push(x); });
+    return [...g.entries()];
+  }
+  function ongletInfos(z) {
+    chargerInfos();
+    const auj = jourLocal(), jours = infosParJour(infosListe());
+    if (!jours.length) { z.innerHTML = `<p class="vide">Rien pour l'instant.</p>`; return; }
+    const avenir = jours.filter(([j]) => j >= auj), passe = jours.filter(([j]) => j < auj);
+    const bloc = ([j, xs]) => `<section class="bloc info-jour"><h2>${jourInfo(j)}</h2>${xs.map(infoHTML).join("")}</section>`;
+    z.innerHTML = avenir.map(bloc).join("") + (passe.length ? `<details class="info-passe"><summary>Passé</summary>${passe.map(bloc).join("")}</details>` : "");
+  }
+
   // ---------- Page Accueil : blocs personnalisables (chaque téléphone garde son ordre) ----------
   const BLOCS = {
-    ici: "🌏 Ici : pays, heure, devise", meteo: "⛅ Météo, marée, soleil", rappels: "📌 Rappels datés", phrase: "🌱 Phrase du jour",
+    infos: "🧭 Infos utiles (vols, navettes…)", ici: "🌏 Ici : pays, heure, devise", meteo: "⛅ Météo, marée, soleil", rappels: "📌 Rappels datés", phrase: "🌱 Phrase du jour",
     chercher: "🔎 Chercher un mot", carnet: "📖 Dernière page du carnet", ecrire: "✏️ Écrire, photo, brouillons", conv: "💱 Convertisseur"
   };
-  const ORDRE_DEFAUT = ["ici", "meteo", "rappels", "phrase", "chercher", "ecrire", "carnet", "conv"];
+  const ORDRE_DEFAUT = ["infos", "ici", "meteo", "rappels", "phrase", "chercher", "ecrire", "carnet", "conv"];
   function ordreAccueil() {
     const a = etat.accueil || { ordre: ORDRE_DEFAUT, caches: [] };
     const ordre = a.ordre.filter((k) => BLOCS[k]);
+    if (!ordre.includes("infos")) ordre.unshift("infos");
     ORDRE_DEFAUT.forEach((k) => { if (!ordre.includes(k)) ordre.push(k); });
     return { ordre, caches: a.caches || [] };
   }
@@ -390,6 +425,12 @@
           </div></section>`;
       },
       meteo: () => `<section class="carte-acc acc-meteo"><div class="titre-ligne"><h2>Météo</h2><button class="lien-mini" id="mtMaj" aria-label="Actualiser la météo">↻ actualiser</button></div><div id="zMeteo">${blocMeteoHTML(JSON.parse(localStorage.getItem(CLE_METEO) || "null"), l)}</div></section>`,
+      infos: () => {
+        const auj = jourLocal(), j = infosParJour(infosListe()).find(([d]) => d >= auj);
+        if (!j) return "";
+        return `<section class="carte-acc acc-infos"><div class="titre-ligne"><h2>🧭 ${j[0] === auj ? "Aujourd'hui" : jourInfo(j[0])}</h2><a href="#/recap" class="lien" data-infos>Tout voir</a></div>
+          ${j[1].map(infoHTML).join("")}</section>`;
+      },
       rappels: () => {
         const r = etat.rappels.filter((x) => !x.fait && !x.del && x.date).sort((a, b) => a.date.localeCompare(b.date)).slice(0, 3);
         return `<section class="carte-acc acc-rappels"><div class="titre-ligne"><h2>📌 À venir</h2><a href="#/recap" class="lien">Tout voir</a></div>
@@ -421,6 +462,8 @@
       </section>
       <div class="acc-blocs">${ordre.filter((k) => !caches.includes(k)).map((k) => B[k]()).join("")}</div>
       <button class="btn sec perso-btn" id="persoAcc">🧩 Personnaliser l'accueil</button>`;
+    vue.querySelectorAll("[data-infos]").forEach((a) => a.onclick = () => { ui.recapOnglet = "infos"; });
+    chargerInfos();
 
     // Branchements
     brancherRappels(); brancherMiniConv();
@@ -769,11 +812,11 @@
   // ---------- Page Récap ----------
   function pageRecap() {
     $("#titre").textContent = "Récap";
-    const onglets = [["rappels", "À faire"], ["valise", "Nos affaires"], ["etapes", "Étapes"], ["pays", "Infos pays"], ["argent", "Argent"]];
+    const onglets = [["infos", "Infos utiles"], ["rappels", "À faire"], ["valise", "Nos affaires"], ["etapes", "Étapes"], ["pays", "Infos pays"], ["argent", "Argent"]];
     vue.innerHTML = `<div class="chips onglets">${onglets.map(([k, v]) => `<button class="chip ${k === ui.recapOnglet ? "actif" : ""}" data-o="${k}">${v}</button>`).join("")}</div><div id="zoneRecap"></div>`;
     vue.querySelectorAll("[data-o]").forEach((b) => b.onclick = () => { ui.recapOnglet = b.dataset.o; rendre(); });
     if (ui.recapOnglet === "valise") sacSynchro(1); else if (ui.recapOnglet === "rappels") listeSynchro("rappels", 1);
-    ({ rappels: ongletRappels, valise: ongletValise, etapes: ongletEtapes, pays: ongletPays, argent: ongletArgent })[ui.recapOnglet]($("#zoneRecap"));
+    ({ infos: ongletInfos, rappels: ongletRappels, valise: ongletValise, etapes: ongletEtapes, pays: ongletPays, argent: ongletArgent })[ui.recapOnglet]($("#zoneRecap"));
   }
 
   // ---------- Nos affaires (partagées entre les téléphones) ----------
@@ -802,7 +845,7 @@
   }
   const sacSynchro = (vite) => listeSynchro("sac", vite);
   window.addEventListener("online", () => { listeSynchro("sac", 1); listeSynchro("rappels", 1); });
-  const tirer = () => { if (document.visibilityState === "visible") { listeSynchro("sac", 1); listeSynchro("rappels", 1); } };
+  const tirer = () => { if (document.visibilityState === "visible") { listeSynchro("sac", 1); listeSynchro("rappels", 1); chargerInfos(); } };
   setTimeout(tirer, 1500); setInterval(tirer, 15000);
   document.addEventListener("visibilitychange", tirer);
 
@@ -1051,7 +1094,7 @@
   };
 
   // ---------- Hors ligne ----------
-  const VERSION = "0.31.0";
+  const VERSION = "0.32.0";
   const majReseau = () => { $("#horsLigne").hidden = navigator.onLine; };
   window.addEventListener("online", majReseau); window.addEventListener("offline", majReseau); majReseau();
   if ("serviceWorker" in navigator) {
