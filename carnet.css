@@ -159,8 +159,9 @@ figure.pc-gommettes { background: #fff; padding: 0 0 .1rem; }
 
 /* Réactions de la famille sur les commentaires */
 .pc-com-reac { display: flex; flex-wrap: wrap; gap: .3rem; align-items: center; margin-top: .3rem; }
-.pc-cr { display: inline-flex; align-items: center; gap: .1rem; background: #fff6e6; border-radius: 999px; padding: .05rem .4rem .05rem .1rem; font-size: .95rem; }
-.pc-cr svg { width: 1.5rem; height: 1.5rem; }
+.pc-cr { position: relative; display: inline-flex; align-items: center; gap: .15rem; border: 0; background: #fff6e6; border-radius: 999px; padding: .05rem .45rem; font-size: 1rem; cursor: pointer; }
+.pc-cr b { font-size: .8rem; color: #6b5a3e; }
+.pc-cr.voir::after, .pc-cr:hover::after { content: attr(data-noms); position: absolute; bottom: calc(100% + 4px); left: 0; white-space: nowrap; background: #2b2b2b; color: #fff; font-size: .8rem; padding: .2rem .5rem; border-radius: 8px; z-index: 5; }
 .pc-cr-plus { border: 0; background: none; font-size: 1.15rem; color: #c25b4a; padding: 0 .3rem; cursor: pointer; }
 .reacom-choix { background: #fff; border-radius: 12px; padding: .5rem; margin: -.2rem 0 .5rem; box-shadow: 1px 4px 10px -4px rgba(58,42,16,.45); }
 .reacom-choix .chips { margin-bottom: .35rem; }

@@ -113,7 +113,9 @@ window.CARNET = (() => {
     const r = c.reac || {}, qui = ORDRE_FAM.filter((q) => r[q]);
     if (!qui.length && !estFamille) return "";
     const G = window.GOMMETTES;
-    return `<div class="pc-com-reac">${qui.map((q) => `<span class="pc-cr" title="${esc(G && G.NOMS ? G.NOMS[q] : q)}">${G ? `<svg viewBox="-4 -4 108 108">${G.avatar(G.cfgAvatar(q))}</svg>` : ""}${esc(r[q])}</span>`).join("")}${estFamille ? `<button class="pc-cr-plus" data-reacom="${esc(c.id)}" aria-label="Réagir">♡</button>` : ""}</div>`;
+    const NOMS = { papa: "Louis", maman: "Mathilde", isao: "Isao" }, groupes = new Map();
+    qui.forEach((q) => { if (!groupes.has(r[q])) groupes.set(r[q], []); groupes.get(r[q]).push(NOMS[q]); });
+    return `<div class="pc-com-reac">${[...groupes].map(([e, noms]) => `<button class="pc-cr" type="button" title="${esc(noms.join(", "))}" data-noms="${esc(noms.join(", "))}">${esc(e)}${noms.length > 1 ? `<b>${noms.length}</b>` : ""}</button>`).join("")}${estFamille ? `<button class="pc-cr-plus" data-reacom="${esc(c.id)}" aria-label="Réagir">♡</button>` : ""}</div>`;
   }
 
   // Réactions et commentaires (pour tout le monde)
@@ -123,6 +125,11 @@ window.CARNET = (() => {
       visionneuse(imgs.map((i) => ({ src: i.src, leg: i.alt })), imgs.indexOf(img));
     });
     meteoMaintenant(conteneur);
+    conteneur.querySelectorAll(".pc-cr[data-noms]").forEach((b) => b.onclick = () => {
+      const ouvert = b.classList.contains("voir");
+      conteneur.querySelectorAll(".pc-cr.voir").forEach((x) => x.classList.remove("voir"));
+      if (!ouvert) b.classList.add("voir");
+    });
     const nomMemo = () => localStorage.getItem("carnet-nom") || nomParDefaut;
     conteneur.querySelectorAll(".pc-form input[name=nom]").forEach((i) => { if (!i.value) i.value = nomMemo(); });
     conteneur.querySelectorAll("[data-reac]").forEach((b) => b.onclick = async () => {
