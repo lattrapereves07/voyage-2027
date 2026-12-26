@@ -95,7 +95,7 @@
 <body>
   <header class="couverture">
     <div class="scene" id="scene" aria-hidden="true"></div>
-    <div class="actions-proches"><button id="btnCarte" hidden aria-label="La carte de nos étapes"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2-6-2zM9 4v14M15 6v14"/></svg>Carte</button><button id="btnNotif" hidden aria-label="Me prévenir quand un nouvel article est publié"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4zM10 20a2 2 0 0 0 4 0"/></svg>Me prévenir</button></div>
+    <div class="actions-proches"><button id="btnCarte" hidden aria-label="La carte de nos étapes"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2-6-2zM9 4v14M15 6v14"/></svg>Carte</button><button id="btnNotif" hidden aria-label="Me prévenir quand un nouvel article est publié"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4zM10 20a2 2 0 0 0 4 0"/></svg>Notifications</button></div>
     <div class="titre"><h1>Les trois explorateurs</h1><p>Isao, Mathilde et Louis partent découvrir le monde</p></div>
     <div class="chez-eux" id="chezEux"></div>
     <p class="notif-aide" id="notifAide" hidden></p>
@@ -212,7 +212,7 @@
       });
       const etat = async () => {
         const sub = await reg.pushManager.getSubscription();
-        btn.classList.toggle("on", !!sub); btn.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4zM10 20a2 2 0 0 0 4 0"/></svg>${sub ? "Prévenu ✓" : "Me prévenir"}`; btn.setAttribute("aria-label", sub ? "Ne plus être prévenu" : "Me prévenir quand un nouvel article est publié"); btn.hidden = false;
+        btn.classList.toggle("on", !!sub); btn.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4zM10 20a2 2 0 0 0 4 0"/></svg>${sub ? "Notifications ✓" : "Notifications"}`; btn.setAttribute("aria-label", sub ? "Ne plus être prévenu" : "Me prévenir quand un nouvel article est publié"); btn.hidden = false;
         return sub;
       };
       await etat();
