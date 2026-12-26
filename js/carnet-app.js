@@ -157,9 +157,11 @@ window.CARNET_APP = (() => {
   const CACHE = "carnet-cache";
   function rafraichir() { if (vueEl && location.hash.startsWith("#/carnet")) page(vueEl); }
 
+  let enFile = [];
   async function page(vue) {
     vueEl = vue;
     const attente = await attenteTout();
+    enFile = attente;
     const brouillons = (await brouillonsTout()).sort((a, b) => b.maj - a.maj);
     localStorage.setItem("carnet-vu", new Date().toISOString());
     let posts = JSON.parse(localStorage.getItem(CACHE) || "[]");
@@ -293,20 +295,18 @@ window.CARNET_APP = (() => {
       : { auteur: auteurDefaut(), titre: "", jour: aujISO(), lieu: "", texte: "", isao: [], gommettes: null, fichiers: [], voix: null, occupe: 0, place: null, meteo: null, temp: null, tz: null };
     e.isao = (e.isao || []).filter((h) => h.startsWith("h:"));
     if (!br) { const ic = A().ici && A().ici(); if (ic && !ic.avant && ic.lat != null) e.place = { ville: ic.nom, pays: ic.cc, lat: ic.lat, lon: ic.lon }; }
-    // Chapitre proposé : « Avant le voyage » avant le départ, sinon le chapitre en cours, ou la ville si on a changé d'endroit
-    const chapsConnus = () => window.CARNET.chapitres(JSON.parse(localStorage.getItem(CACHE) || "[]"));
+    // Les chapitres sont créés par la famille, jamais d'après le lieu. Par défaut : « Avant le voyage » avant le départ, sinon le dernier chapitre.
+    const chapsConnus = () => window.CARNET.chapitres([...JSON.parse(localStorage.getItem(CACHE) || "[]"),
+      ...enFile.map((x) => ({ ...x.post, created_at: new Date(x.cree).toISOString() }))]);
     const chapDefaut = () => {
       const C = window.CARNET; if (e.jour < C.DEPART) return C.AVANT;
-      const der = chapsConnus().pop(), ville = e.place && e.place.ville;
-      if (der && der.nom !== C.AVANT && (!ville || der.posts.some((p) => C.cleCh(p.ville) === C.cleCh(ville)) || C.cleCh(der.nom) === C.cleCh(ville))) return der.nom;
-      return ville || (der && der.nom !== C.AVANT ? der.nom : "");
+      const der = chapsConnus().pop(); return der ? der.nom : C.AVANT;
     };
     const chapsProposes = () => {
       const C = window.CARNET, l = [];
       const add = (n) => { if (n && !l.some((x) => C.cleCh(x) === C.cleCh(n))) l.push(n); };
       if (e.jour < C.DEPART) add(C.AVANT);
-      const der = chapsConnus().pop(); if (der && der.nom !== C.AVANT) add(der.nom);
-      if (e.place) add(e.place.ville);
+      chapsConnus().forEach((c) => add(c.nom));
       return l;
     };
     if (e.chapitre === undefined) e.chapitre = chapDefaut();
@@ -322,7 +322,7 @@ window.CARNET_APP = (() => {
         <label class="champ">Titre<input id="eT" value="${esc(e.titre)}" placeholder="Le jour où Isao a vu une tortue"></label>
         <label class="champ">Jour<input type="date" id="eJ" value="${e.jour}"></label>
         <section class="bloc e-chap"><h3>Chapitre</h3>
-          <input id="eCh" maxlength="60" value="${esc(e.chapitre)}" placeholder="Hong Kong, Moalboal…">
+          <input id="eCh" maxlength="60" value="${esc(e.chapitre)}" placeholder="Nom du nouveau chapitre">
           <div class="chips">${chapsProposes().map((n) => `<button class="chip ${window.CARNET.cleCh(n) === window.CARNET.cleCh(e.chapitre) ? "actif" : ""}" data-ch="${esc(n)}">${esc(n)}</button>`).join("")}</div>
         </section>
         <section class="bloc e-lieu"><h3>Où ?</h3>

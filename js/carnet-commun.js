@@ -34,7 +34,6 @@ window.CARNET = (() => {
 
   // ---- Chapitres : une étape du voyage = un chapitre (nommé par la famille à l'écriture)
   const DEPART = "2026-12-27", AVANT = "Avant le voyage";
-  const nomPays = (cc) => { try { return cc ? new Intl.DisplayNames(["fr"], { type: "region" }).of(cc) : ""; } catch { return cc || ""; } };
   const cleCh = (n) => String(n || "").trim().toLowerCase();
   function chapitres(posts) {
     const asc = posts.slice().sort((a, b) => (a.jour + (a.created_at || "")).localeCompare(b.jour + (b.created_at || "")));
@@ -42,7 +41,7 @@ window.CARNET = (() => {
     asc.forEach((p) => {
       const der = res[res.length - 1];
       let nom = String(p.chapitre || "").trim() || (p.jour < DEPART ? AVANT : "");
-      if (!nom) nom = der && der.nom !== AVANT ? der.nom : (p.ville || p.lieu || nomPays(p.pays) || "En route");
+      if (!nom) nom = der ? der.nom : AVANT;
       if (der && cleCh(der.nom) === cleCh(nom)) der.posts.push(p);
       else res.push({ nom, posts: [p] });
     });
