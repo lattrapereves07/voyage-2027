@@ -212,6 +212,8 @@ window.CARNET_APP = (() => {
         try { await window.CARNET.famille(code(), "supprimer_post", { id: b.dataset.suppost }); charger(); } catch (e) { A().toast(e.message); }
       });
       vue.querySelectorAll("[data-supcom]").forEach((b) => b.onclick = async () => {
+        const nom = b.closest(".pc-com").querySelector("b").textContent;
+        if (!confirm(`Supprimer le message de ${nom} ?`)) return;
         try { await window.CARNET.famille(code(), "supprimer_commentaire", { id: b.dataset.supcom }); charger(); } catch (e) { A().toast(e.message); }
       });
       vue.querySelectorAll("[data-reacom]").forEach((b) => b.onclick = () => {
