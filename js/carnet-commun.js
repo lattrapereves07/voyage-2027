@@ -79,6 +79,12 @@ window.CARNET = (() => {
     }).join("");
     const compte = {};
     (p.reactions || []).forEach((r) => { compte[r.emoji] = (compte[r.emoji] || 0) + 1; });
+    const qui = new Map(); // qui a réagi (ceux qui ont donné leur prénom)
+    (p.reactions || []).slice().sort((a, b) => a.created_at.localeCompare(b.created_at)).forEach((r) => {
+      if (!r.nom) return;
+      if (!qui.has(r.emoji)) qui.set(r.emoji, new Set());
+      qui.get(r.emoji).add(r.nom);
+    });
     const coms = (p.commentaires || []).slice().sort((a, b) => a.created_at.localeCompare(b.created_at));
     return `<article class="page-carnet" data-post="${esc(p.id || "")}"><div class="pc-papier">
       <div class="pc-date">${esc(fmtJour(p.jour))}${(p.ville || p.lieu) ? ` · 📍 ${esc(p.ville || p.lieu)}${p.pays ? " " + DRAPEAUX(p.pays) : ""}` : ""}</div>
@@ -93,6 +99,7 @@ window.CARNET = (() => {
       ${(p.isao || []).filter((h) => !h.startsWith("h:")).length ? `<div class="pc-isao"><span class="pc-isao-lib">Isao se sent</span><span class="pc-isao-em">${p.isao.filter((h) => !h.startsWith("h:")).map((h) => window.GOMMETTES && window.GOMMETTES.estDessin(h) ? `<span class="pc-hum" title="${esc(window.GOMMETTES.dessins[h.slice(2)].nom)}">${window.GOMMETTES.mini(h)}</span>` : esc(h)).join(" ")}</span></div>` : ""}
       ${enAttente ? "" : `
       <div class="pc-reactions">${window.CARNET_CFG.reactions.map((e) => `<button class="pc-reac ${compte[e] ? "a" : ""}" data-reac="${e}">${e}${compte[e] ? ` <b>${compte[e]}</b>` : ""}</button>`).join("")}</div>
+      ${qui.size ? `<div class="pc-qui">${[...qui].map(([e, n]) => `<span>${esc(e)} ${esc([...n].join(", "))}</span>`).join("")}</div>` : ""}
       <div class="pc-coms">
         ${coms.map((c) => `<div class="pc-com"><b>${esc(c.nom)}</b> <span class="pc-quand">${esc(fmtQuand(c.created_at))}</span>${estFamille ? ` <button class="pc-sup" data-supcom="${esc(c.id)}" aria-label="Supprimer">✕</button>` : ""}<div>${esc(c.texte)}</div>${reacCom(c, estFamille)}</div>`).join("")}
         <button class="pc-ecrire" data-ecrire>💬 Écrire un mot</button>
