@@ -75,6 +75,8 @@ window.CARNET = (() => {
       const corps = m.type === "video"
         ? `<video crossorigin="anonymous" src="${esc(src)}" ${vign ? `poster="${esc(vign)}"` : ""} controls playsinline preload="none"></video>`
         : `<img crossorigin="anonymous" src="${esc(src)}" alt="${esc(m.legende || "")}" loading="lazy" data-zoom>`;
+      // Vidéo : grande vignette avec ▶, lecture en plein écran
+      if (m.type === "video" && vign) return `<figure class="pc-vid"><button type="button" class="pc-jouer" data-video="${esc(src)}" data-leg="${esc(m.legende || "")}" aria-label="Lire la vidéo"><img crossorigin="anonymous" src="${esc(vign)}" alt="${esc(m.legende || "")}" loading="lazy"><i>▶</i></button><figcaption>${esc(m.legende || "")}</figcaption></figure>`;
       return `<figure>${corps}<figcaption>${esc(m.legende || "")}</figcaption></figure>`;
     }).join("");
     const compte = {};
@@ -92,7 +94,7 @@ window.CARNET = (() => {
       ${p.titre ? `<h2 class="pc-titre">${esc(p.titre)}</h2>` : ""}
       <div class="pc-auteur">par ${esc(p.auteur)}${enAttente ? ' · <span class="pc-attente">⏳ en attente de réseau</span>' : ""}</div>
       ${p.texte ? `<div class="pc-texte">${texteEnParagraphes(p.texte)}</div>` : ""}
-      ${medias ? `<div class="pc-medias n${Math.min((p.medias || []).filter((m) => m.type !== "audio").length, 3)}">${medias}</div>` : ""}
+      ${medias ? `<div class="pc-medias n${Math.min((p.medias || []).filter((m) => m.type === "photo").length, 3)}">${medias}</div>` : ""}
       ${voix}
       ${p.gommettes && p.gommettes.items && p.gommettes.items.length ? `<figure class="pc-gommettes">${window.GOMMETTES.rendre(p.gommettes)}${p.gommettes.legende ? `<figcaption>${esc(p.gommettes.legende)}</figcaption>` : ""}</figure>` : ""}
       ${(p.isao || []).some((h) => window.GOMMETTES && window.GOMMETTES.estHumeur(h)) ? `<div class="pc-humeurs">${p.isao.filter((h) => window.GOMMETTES.estHumeur(h)).map((h) => `<span class="pc-hum2" title="${esc(window.GOMMETTES.EMOTIONS[h.split(":")[2]].nom)}"><svg viewBox="-4 -4 108 108">${window.GOMMETTES.humeurSVG(h)}</svg></span>`).join("")}</div>` : ""}
@@ -109,6 +111,7 @@ window.CARNET = (() => {
           <button class="pc-envoyer">Envoyer 💌</button>
         </form>
       </div>`}
+      ${estFamille && p.id && !enAttente ? `<button class="pc-modpost" data-modpost="${esc(p.id)}">✏️ Modifier</button>` : ""}
       ${estFamille && p.id && !enAttente ? `<button class="pc-supposte" data-suppost="${esc(p.id)}">supprimer cette page</button>` : ""}
     </div></article>`;
   }
@@ -130,6 +133,7 @@ window.CARNET = (() => {
       const imgs = [...img.closest(".pc-medias").querySelectorAll("img[data-zoom]")];
       visionneuse(imgs.map((i) => ({ src: i.src, leg: i.alt })), imgs.indexOf(img));
     });
+    conteneur.querySelectorAll(".pc-jouer").forEach((b) => b.onclick = () => visionneuse([{ src: b.dataset.video, leg: b.dataset.leg, video: true }]));
     meteoMaintenant(conteneur);
     conteneur.querySelectorAll(".pc-cr[data-noms]").forEach((b) => b.onclick = () => {
       const ouvert = b.classList.contains("voir");
@@ -166,7 +170,7 @@ window.CARNET = (() => {
   function visionneuse(srcs, depart = 0) {
     const v = document.createElement("div");
     v.className = "visionneuse";
-    v.innerHTML = `<div class="vz-bande">${srcs.map((s) => `<figure class="vz-case"><img src="${esc(s.src)}" alt="">${s.leg ? `<figcaption>${esc(s.leg)}</figcaption>` : ""}</figure>`).join("")}</div>
+    v.innerHTML = `<div class="vz-bande">${srcs.map((s) => `<figure class="vz-case">${s.video ? `<video src="${esc(s.src)}" controls autoplay playsinline></video>` : `<img src="${esc(s.src)}" alt="">`}${s.leg ? `<figcaption>${esc(s.leg)}</figcaption>` : ""}</figure>`).join("")}</div>
       <button class="vz-fermer" aria-label="Fermer">✕</button>${srcs.length > 1 ? `<div class="vz-compte"><span>${depart + 1}</span> / ${srcs.length}</div>` : ""}`;
     document.body.appendChild(v); document.body.style.overflow = "hidden";
     const bande = v.querySelector(".vz-bande");

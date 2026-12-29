@@ -169,7 +169,8 @@ window.CARNET_APP = (() => {
     const rendreTout = () => {
       urlsLocales.forEach(URL.revokeObjectURL); urlsLocales.length = 0;
       const pagesAttente = attente.sort((a, b) => b.cree - a.cree).map((it) => {
-        const medias = it.fichiers.map((f) => { const u = URL.createObjectURL(f.blob); urlsLocales.push(u); return { type: f.genre, local: u, legende: f.legende }; });
+        const local = (blob, chemin) => { if (!blob) return chemin ? window.CARNET.urlMedia(chemin) : ""; const u = URL.createObjectURL(blob); urlsLocales.push(u); return u; };
+        const medias = it.fichiers.map((f) => ({ type: f.genre, local: local(f.blob, f.chemin), vignetteLocal: local(f.vignetteBlob, f.vignette), legende: f.legende }));
         return window.CARNET.rendrePost({ ...it.post, medias }, { famille: true, enAttente: true });
       }).join("");
       vue.innerHTML = `
@@ -207,6 +208,11 @@ window.CARNET_APP = (() => {
         });
       });
       window.CARNET.brancher(vue, { nomParDefaut: auteurDefaut(), apres: charger });
+      vue.querySelectorAll("[data-modpost]").forEach((b) => b.onclick = () => {
+        const p = posts.find((x) => x.id === b.dataset.modpost); if (!p) return;
+        if (enFile.some((x) => x.client_id === p.client_id)) return A().toast("Une modification est déjà en attente d'envoi");
+        editeur({ post: p });
+      });
       vue.querySelectorAll("[data-suppost]").forEach((b) => b.onclick = async () => {
         if (!confirm("Supprimer cette page du carnet, avec ses photos et commentaires ?")) return;
         try { await window.CARNET.famille(code(), "supprimer_post", { id: b.dataset.suppost }); charger(); } catch (e) { A().toast(e.message); }
@@ -291,12 +297,19 @@ window.CARNET_APP = (() => {
   }
 
   function editeur(opts = {}) {
-    const br = opts.brouillon;
+    const br = opts.brouillon, mod = opts.post;
     const idBrouillon = br ? br.id : uid();
-    const e = br ? { ...br.e, occupe: 0, fichiers: br.e.fichiers.map((f) => ({ ...f, apercu: URL.createObjectURL(f.vignetteBlob || f.blob) })), voix: br.e.voix ? { blob: br.e.voix.blob, apercu: URL.createObjectURL(br.e.voix.blob) } : null }
+    // Modification d'un article publié : mêmes champs, les photos déjà en ligne ne sont pas renvoyées
+    const enLigne = (m) => ({ genre: m.type, chemin: m.chemin, vignette: m.vignette, w: m.w, h: m.h, legende: m.legende || "", apercu: window.CARNET.urlMedia(m.vignette || m.chemin) });
+    const son = mod && (mod.medias || []).find((m) => m.type === "audio");
+    const e = mod ? { auteur: mod.auteur, titre: mod.titre || "", jour: mod.jour, lieu: mod.lieu || "", texte: mod.texte || "", isao: mod.isao || [], gommettes: mod.gommettes,
+        fichiers: (mod.medias || []).filter((m) => m.type !== "audio").map(enLigne), voix: son ? { enLigne: son, apercu: window.CARNET.urlMedia(son.chemin) } : null, occupe: 0,
+        place: mod.ville ? { ville: mod.ville, pays: mod.pays, lat: mod.lat, lon: mod.lon } : null, meteo: mod.meteo, temp: mod.temp, tz: mod.tz, chapitre: mod.chapitre || "", chapTouche: true }
+      : br ? { ...br.e, occupe: 0, fichiers: br.e.fichiers.map((f) => ({ ...f, apercu: URL.createObjectURL(f.vignetteBlob || f.blob) })), voix: br.e.voix ? { blob: br.e.voix.blob, apercu: URL.createObjectURL(br.e.voix.blob) } : null }
       : { auteur: auteurDefaut(), titre: "", jour: aujISO(), lieu: "", texte: "", isao: [], gommettes: null, fichiers: [], voix: null, occupe: 0, place: null, meteo: null, temp: null, tz: null };
+    const anciensRessentis = mod ? e.isao.filter((h) => !h.startsWith("h:")) : [];
     e.isao = (e.isao || []).filter((h) => h.startsWith("h:"));
-    if (!br) { const ic = A().ici && A().ici(); if (ic && !ic.avant && ic.lat != null) e.place = { ville: ic.nom, pays: ic.cc, lat: ic.lat, lon: ic.lon }; }
+    if (!br && !mod) { const ic = A().ici && A().ici(); if (ic && !ic.avant && ic.lat != null) e.place = { ville: ic.nom, pays: ic.cc, lat: ic.lat, lon: ic.lon }; }
     // Les chapitres sont créés par la famille, jamais d'après le lieu. Par défaut : « Avant le voyage » avant le départ, sinon le dernier chapitre.
     const chapsConnus = () => window.CARNET.chapitres([...JSON.parse(localStorage.getItem(CACHE) || "[]"),
       ...enFile.map((x) => ({ ...x.post, created_at: new Date(x.cree).toISOString() }))]);
@@ -319,7 +332,7 @@ window.CARNET_APP = (() => {
 
     const rendre = () => {
       o.innerHTML = `
-        <div class="atelier-haut"><button class="btn sec mini" id="eAnn">Annuler</button><b>${br ? "Brouillon" : "Nouvelle page"}</b><button class="btn corail mini" id="eOk" ${e.occupe ? "disabled" : ""}>Publier</button></div>
+        <div class="atelier-haut"><button class="btn sec mini" id="eAnn">Annuler</button><b>${mod ? "Modifier" : br ? "Brouillon" : "Nouvelle page"}</b><button class="btn corail mini" id="eOk" ${e.occupe ? "disabled" : ""}>${mod ? "Enregistrer" : "Publier"}</button></div>
         <div class="chips">${["Louis", "Mathilde", "Tous les trois"].map((n) => `<button class="chip ${n === e.auteur ? "actif" : ""}" data-aut="${n}">${n}</button>`).join("")}</div>
         <label class="champ">Titre<input id="eT" value="${esc(e.titre)}" placeholder="Le jour où Isao a vu une tortue"></label>
         <label class="champ">Jour<input type="date" id="eJ" value="${e.jour}"></label>
@@ -359,7 +372,7 @@ window.CARNET_APP = (() => {
             <button class="btn sec" id="eGom">${e.gommettes ? "Modifier le dessin" : "Dessin à gommettes"}</button>
           </div>
         </section>
-        <div class="rangee" style="justify-content:center;margin:1rem 0 2rem"><button class="btn sec" id="eBrouillon" ${e.occupe ? "disabled" : ""}>📝 Garder en brouillon</button></div>`;
+        <div class="rangee" style="justify-content:center;margin:1rem 0 2rem" ${mod ? "hidden" : ""}><button class="btn sec" id="eBrouillon" ${e.occupe ? "disabled" : ""}>📝 Garder en brouillon</button></div>`;
 
       $("#eBrouillon", o).onclick = async () => {
         garder();
@@ -367,7 +380,7 @@ window.CARNET_APP = (() => {
         await brouillonMettre({ id: idBrouillon, maj: Date.now(), e: { ...reste, fichiers: e.fichiers.map(({ apercu, ...f }) => f), voix: e.voix ? { blob: e.voix.blob } : null } });
         fermer(); A().toast("Brouillon gardé sur le téléphone 📝"); rafraichir(); opts.apres && opts.apres();
       };
-      $("#eAnn", o).onclick = () => { if (!e.texte && !e.fichiers.length || confirm("Abandonner cette page ?")) fermer(); };
+      $("#eAnn", o).onclick = () => { if (mod ? confirm("Abandonner les modifications ?") : (!e.texte && !e.fichiers.length || confirm("Abandonner cette page ?"))) fermer(); };
       o.querySelectorAll("[data-aut]").forEach((b) => b.onclick = () => { garder(); e.auteur = b.dataset.aut; rendre(); });
       o.querySelectorAll("[data-hum]").forEach((b) => b.onclick = () => {
         garder(); const h = b.dataset.hum;
@@ -428,11 +441,12 @@ window.CARNET_APP = (() => {
       $("#eOk", o).onclick = async () => {
         garder();
         if (!e.titre && !e.texte && !e.fichiers.length && !e.gommettes && !e.voix && !e.isao.length) { A().toast("La page est vide"); return; }
-        const fichiers = e.fichiers.map(({ genre, blob, type, vignetteBlob, w, h, legende }) => ({ genre, blob, type, vignetteBlob, w, h, legende: (legende || "").trim() || null }));
-        if (e.voix) fichiers.push({ genre: "audio", blob: e.voix.blob, type: e.voix.blob.type || "audio/webm", legende: "La voix d'Isao" });
+        const fichiers = e.fichiers.map(({ genre, blob, type, chemin, vignette, vignetteBlob, w, h, legende }) => ({ genre, blob, type, chemin, vignette, vignetteBlob, w, h, legende: (legende || "").trim() || null }));
+        if (e.voix && e.voix.enLigne) { const m = e.voix.enLigne; fichiers.push({ genre: "audio", chemin: m.chemin, legende: m.legende }); }
+        else if (e.voix) fichiers.push({ genre: "audio", blob: e.voix.blob, type: e.voix.blob.type || "audio/webm", legende: "La voix d'Isao" });
         await attenteMettre({
-          client_id: uid(), cree: Date.now(), fichiers,
-          post: { auteur: e.auteur, titre: e.titre.trim(), jour: e.jour, lieu: e.place ? e.place.ville : (e.lieu || "").trim(), chapitre: (e.chapitre || "").trim() || chapDefaut(), texte: e.texte.trim(), isao: e.isao, gommettes: e.gommettes,
+          client_id: mod ? mod.client_id : uid(), cree: Date.now(), fichiers,
+          post: { auteur: e.auteur, titre: e.titre.trim(), jour: e.jour, lieu: e.place ? e.place.ville : (e.lieu || "").trim(), chapitre: (e.chapitre || "").trim() || chapDefaut(), texte: e.texte.trim(), isao: [...anciensRessentis, ...e.isao], gommettes: e.gommettes,
             ...(e.place ? { ville: e.place.ville, pays: e.place.pays, lat: e.place.lat, lon: e.place.lon } : {}), tz: e.tz, meteo: e.meteo, temp: e.temp }
         });
         if (br) await brouillonSuppr(idBrouillon);
@@ -454,7 +468,7 @@ window.CARNET_APP = (() => {
     };
     rendre();
     // Météo réelle proposée d'emblée pour le lieu actuel
-    if (e.place && !e.meteo && !br) meteoMaintenant(e.place.lat, e.place.lon).then((m) => { garder(); Object.assign(e, m, { meteoAuto: true }); if (o.isConnected) rendre(); }).catch(() => {});
+    if (e.place && !e.meteo && !br && !mod) meteoMaintenant(e.place.lat, e.place.lon).then((m) => { garder(); Object.assign(e, m, { meteoAuto: true }); if (o.isConnected) rendre(); }).catch(() => {});
     if (opts.photo) setTimeout(() => { const f = $("#eF", o); if (f) f.click(); }, 0);
   }
 
