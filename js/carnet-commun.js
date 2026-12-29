@@ -106,7 +106,7 @@ window.CARNET = (() => {
       <div class="pc-reactions">${window.CARNET_CFG.reactions.map((e) => `<button class="pc-reac ${compte[e] ? "a" : ""} ${miens.includes(e) ? "moi" : ""}" data-reac="${e}" aria-pressed="${miens.includes(e)}">${e}${compte[e] ? ` <b>${compte[e]}</b>` : ""}</button>`).join("")}</div>
       ${qui.size ? `<div class="pc-qui">${[...qui].map(([e, n]) => `<span>${esc(e)} ${esc([...n].join(", "))}</span>`).join("")}</div>` : ""}
       <div class="pc-coms">
-        ${coms.length > 2 ? `<button class="pc-plus" type="button" data-plus="${esc(p.id)}" data-n="${coms.length - 2}">${comsOuverts.has(p.id) ? "Replier" : (coms.length === 3 ? "Voir 1 autre message" : `Voir les ${coms.length - 2} autres messages`)}</button>` : ""}
+        ${coms.length > 2 ? `<button class="pc-plus" type="button" data-plus="${esc(p.id)}" data-n="${coms.length - 2}">${comsOuverts.has(p.id) ? "Replier" : `Voir (${coms.length - 2})`}</button>` : ""}
         ${coms.map((c, i) => `<div class="pc-com" ${i < coms.length - 2 && !comsOuverts.has(p.id) ? "hidden" : ""}><b>${esc(c.nom)}</b> <span class="pc-quand">${esc(fmtQuand(c.created_at))}</span>${estFamille ? ` <button class="pc-sup" data-supcom="${esc(c.id)}" aria-label="Supprimer">✕</button>` : ""}<div>${esc(c.texte)}</div>${reacCom(c, estFamille)}</div>`).join("")}
         <button class="pc-ecrire" data-ecrire>💬 Écrire un mot</button>
         <form class="pc-form" data-form="${esc(p.id)}" hidden>
@@ -171,7 +171,7 @@ window.CARNET = (() => {
       const id = b.dataset.plus, ouvrir = !comsOuverts.has(id), coms = [...b.parentElement.querySelectorAll(".pc-com")], n = +b.dataset.n;
       if (ouvrir) comsOuverts.add(id); else comsOuverts.delete(id);
       coms.slice(0, n).forEach((c) => { c.hidden = !ouvrir; });
-      b.textContent = ouvrir ? "Replier" : n === 1 ? "Voir 1 autre message" : `Voir les ${n} autres messages`;
+      b.textContent = ouvrir ? "Replier" : `Voir (${n})`;
     });
     meteoMaintenant(conteneur);
     conteneur.querySelectorAll(".pc-cr[data-noms]").forEach((b) => b.onclick = () => {
