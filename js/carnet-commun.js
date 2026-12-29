@@ -93,10 +93,13 @@ window.CARNET = (() => {
       || (!r.nom && r.ancienne && localStorage.getItem(`reac-${p.id}-${r.emoji}`))).map((r) => r.emoji);
     const coms = (p.commentaires || []).slice().sort((a, b) => a.created_at.localeCompare(b.created_at));
     return `<article class="page-carnet" data-post="${esc(p.id || "")}"><div class="pc-papier">
-      <div class="pc-date">${esc(fmtJour(p.jour))}${(p.ville || p.lieu) ? ` · 📍 ${esc(p.ville || p.lieu)}${p.pays ? " " + DRAPEAUX(p.pays) : ""}` : ""}</div>
+      <div class="pc-tete"><div>
+        <div class="pc-date">${esc(fmtJour(p.jour))}${(p.ville || p.lieu) ? ` · 📍 ${esc(p.ville || p.lieu)}${p.pays ? " " + DRAPEAUX(p.pays) : ""}` : ""}</div>
+        ${p.titre ? `<h2 class="pc-titre">${esc(p.titre)}</h2>` : ""}
+        <div class="pc-auteur">par ${esc(p.auteur)}${enAttente ? ' · <span class="pc-attente">⏳ en attente de réseau</span>' : ""}</div>
+      </div>
       ${p.meteo || p.temp != null ? `<div class="pc-meteo"><i>Météo du jour</i>${p.meteo && METEO[p.meteo] ? `<b>${METEO[p.meteo][0]}</b><span>${METEO[p.meteo][1]}</span>` : ""}${p.temp != null ? `<span>${Math.round(p.temp)} °C</span>` : ""}</div>` : ""}
-      ${p.titre ? `<h2 class="pc-titre">${esc(p.titre)}</h2>` : ""}
-      <div class="pc-auteur">par ${esc(p.auteur)}${enAttente ? ' · <span class="pc-attente">⏳ en attente de réseau</span>' : ""}</div>
+      </div>
       ${p.texte ? `<div class="pc-texte">${texteEnParagraphes(p.texte)}</div>` : ""}
       ${medias ? `<div class="pc-medias n${Math.min((p.medias || []).filter((m) => m.type === "photo").length, 3)}">${medias}</div>` : ""}
       ${voix}

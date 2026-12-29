@@ -30,14 +30,17 @@
 .page-carnet:nth-of-type(3n+1)::before { background: repeating-linear-gradient(-45deg, rgba(11,122,138,.65) 0 7px, rgba(255,255,255,.7) 7px 14px); }
 
 .pc-date { display: inline-block; font-family: var(--main); color: #7b5a36; font-size: 1.02rem; text-transform: capitalize; background: var(--grain), rgba(243,227,181,.9);
-  padding: .1rem .6rem .15rem; transform: rotate(-2.2deg); margin: 0 0 .5rem -.3rem; max-width: 70%; }
+  padding: .1rem .6rem .15rem; transform: rotate(-2.2deg); margin: 0 0 .5rem -.3rem; max-width: 100%; }
 .page-carnet:nth-of-type(even) .pc-date { transform: rotate(1.6deg); background: var(--grain), rgba(214,242,236,.95); }
 .pc-titre { display: inline-block; font-family: var(--main); font-size: 1.95rem; font-weight: 400; margin: .1rem 0 .1rem; color: #0b7a8a; line-height: 1.05; transform: rotate(-1.3deg);
   background: linear-gradient(transparent 58%, rgba(255,205,80,.45) 58% 88%, transparent 88%); padding: 0 .25rem; }
 .page-carnet:nth-of-type(even) .pc-titre { transform: rotate(1deg); background: linear-gradient(transparent 58%, rgba(242,84,125,.22) 58% 88%, transparent 88%); }
 .pc-auteur { font-family: var(--main); color: #9a6b3c; font-size: 1.05rem; margin: .1rem 0 .7rem .4rem; transform: rotate(-1deg); }
 .pc-attente { color: #c9503c; }
-.pc-meteo { float: right; position: relative; width: 5.8rem; margin: -.6rem -.4rem .4rem .7rem; padding: .45rem .3rem .5rem; text-align: center; font-family: var(--main); color: #5b4a2e;
+/* date, titre, auteur à gauche, météo à droite : rien ne passe sous la météo */
+.pc-tete { display: flex; align-items: flex-start; gap: .7rem; }
+.pc-tete > div:first-child { flex: 1; min-width: 0; overflow-wrap: break-word; }
+.pc-meteo { flex: none; position: relative; width: 5.8rem; margin: .2rem -.4rem .4rem 0; padding: .45rem .3rem .5rem; text-align: center; font-family: var(--main); color: #5b4a2e;
   background: var(--grain), #fff1a1; transform: rotate(4deg); box-shadow: 1px 5px 8px -4px rgba(58,42,16,.45); line-height: 1.1; }
 .pc-meteo::before { content: ""; position: absolute; top: -9px; left: 50%; width: 44px; height: 15px; transform: translateX(-50%) rotate(-4deg); background: rgba(255,255,255,.6); }
 .pc-meteo i { display: block; font-style: normal; font-size: .85rem; color: #9a6b3c; }
