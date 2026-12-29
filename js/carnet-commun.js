@@ -79,14 +79,16 @@ window.CARNET = (() => {
       if (m.type === "video" && vign) return `<figure class="pc-vid"><button type="button" class="pc-jouer" data-video="${esc(src)}" data-leg="${esc(m.legende || "")}" aria-label="Lire la vidéo"><img crossorigin="anonymous" src="${esc(vign)}" alt="${esc(m.legende || "")}" loading="lazy"><i>▶</i></button><figcaption>${esc(m.legende || "")}</figcaption></figure>`;
       return `<figure>${corps}<figcaption>${esc(m.legende || "")}</figcaption></figure>`;
     }).join("");
-    const compte = {};
-    (p.reactions || []).forEach((r) => { compte[r.emoji] = (compte[r.emoji] || 0) + 1; });
-    const qui = new Map(); // qui a réagi (ceux qui ont donné leur prénom)
-    (p.reactions || []).slice().sort((a, b) => a.created_at.localeCompare(b.created_at)).forEach((r) => {
+    const actives = reactionsActives(p.reactions || []), compte = {}, qui = new Map(); // qui : ceux qui ont donné leur prénom
+    actives.forEach((r) => {
+      compte[r.emoji] = (compte[r.emoji] || 0) + 1;
       if (!r.nom) return;
       if (!qui.has(r.emoji)) qui.set(r.emoji, new Set());
       qui.get(r.emoji).add(r.nom);
     });
+    const tag = monTag(), nom = monNom(estFamille);
+    const miens = actives.filter((r) => r.tag === tag || (nom && r.nom && r.nom.toLowerCase() === nom.toLowerCase())
+      || (!r.nom && r.ancienne && localStorage.getItem(`reac-${p.id}-${r.emoji}`))).map((r) => r.emoji);
     const coms = (p.commentaires || []).slice().sort((a, b) => a.created_at.localeCompare(b.created_at));
     return `<article class="page-carnet" data-post="${esc(p.id || "")}"><div class="pc-papier">
       <div class="pc-date">${esc(fmtJour(p.jour))}${(p.ville || p.lieu) ? ` · 📍 ${esc(p.ville || p.lieu)}${p.pays ? " " + DRAPEAUX(p.pays) : ""}` : ""}</div>
@@ -100,7 +102,7 @@ window.CARNET = (() => {
       ${(p.isao || []).some((h) => window.GOMMETTES && window.GOMMETTES.estHumeur(h)) ? `<div class="pc-humeurs">${p.isao.filter((h) => window.GOMMETTES.estHumeur(h)).map((h) => `<span class="pc-hum2" title="${esc(window.GOMMETTES.EMOTIONS[h.split(":")[2]].nom)}"><svg viewBox="-4 -4 108 108">${window.GOMMETTES.humeurSVG(h)}</svg></span>`).join("")}</div>` : ""}
       ${(p.isao || []).filter((h) => !h.startsWith("h:")).length ? `<div class="pc-isao"><span class="pc-isao-lib">Isao se sent</span><span class="pc-isao-em">${p.isao.filter((h) => !h.startsWith("h:")).map((h) => window.GOMMETTES && window.GOMMETTES.estDessin(h) ? `<span class="pc-hum" title="${esc(window.GOMMETTES.dessins[h.slice(2)].nom)}">${window.GOMMETTES.mini(h)}</span>` : esc(h)).join(" ")}</span></div>` : ""}
       ${enAttente ? "" : `
-      <div class="pc-reactions">${window.CARNET_CFG.reactions.map((e) => `<button class="pc-reac ${compte[e] ? "a" : ""}" data-reac="${e}">${e}${compte[e] ? ` <b>${compte[e]}</b>` : ""}</button>`).join("")}</div>
+      <div class="pc-reactions">${window.CARNET_CFG.reactions.map((e) => `<button class="pc-reac ${compte[e] ? "a" : ""} ${miens.includes(e) ? "moi" : ""}" data-reac="${e}" aria-pressed="${miens.includes(e)}">${e}${compte[e] ? ` <b>${compte[e]}</b>` : ""}</button>`).join("")}</div>
       ${qui.size ? `<div class="pc-qui">${[...qui].map(([e, n]) => `<span>${esc(e)} ${esc([...n].join(", "))}</span>`).join("")}</div>` : ""}
       <div class="pc-coms">
         ${coms.map((c) => `<div class="pc-com"><b>${esc(c.nom)}</b> <span class="pc-quand">${esc(fmtQuand(c.created_at))}</span>${estFamille ? ` <button class="pc-sup" data-supcom="${esc(c.id)}" aria-label="Supprimer">✕</button>` : ""}<div>${esc(c.texte)}</div>${reacCom(c, estFamille)}</div>`).join("")}
@@ -127,6 +129,35 @@ window.CARNET = (() => {
     return `<div class="pc-com-reac">${[...groupes].map(([e, noms]) => `<button class="pc-cr" type="button" title="${esc(noms.join(", "))}" data-noms="${esc(noms.join(", "))}">${esc(e)}${noms.length > 1 ? `<b>${noms.length}</b>` : ""}</button>`).join("")}${estFamille ? `<button class="pc-cr-plus" data-reacom="${esc(c.id)}" aria-label="Réagir">♡</button>` : ""}</div>`;
   }
 
+  // Une réaction par personne et par article ; retoucher la même la retire. Rien n'est effacé dans la base :
+  // chaque toucher ajoute une ligne, la dernière de la personne gagne. L'identifiant de la ligne porte l'empreinte
+  // du téléphone, puis 1111 (posée) ou 0000 (retirée).
+  const hasard = (n) => [...crypto.getRandomValues(new Uint8Array(n))].map((b) => b.toString(16).padStart(2, "0")).join("");
+  const enUuid = (h) => `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20)}`;
+  function monTag() {
+    let t = localStorage.getItem("carnet-appareil");
+    if (!t) { t = hasard(8); localStorage.setItem("carnet-appareil", t); }
+    return enUuid(t + "0".repeat(16)).slice(0, 18);
+  }
+  const monNom = (estFamille) => localStorage.getItem("carnet-nom") || (estFamille ? localStorage.getItem("carnet-auteur") || "Louis" : "");
+  const idReaction = (retirer) => enUuid(monTag().replace(/-/g, "") + (retirer ? "0000" : "1111") + hasard(6));
+  function reactionsActives(lignes) {
+    let actives = [];
+    lignes.slice().sort((a, b) => a.created_at.localeCompare(b.created_at)).forEach((r) => {
+      const marque = String(r.id).slice(19, 23), ancienne = marque !== "1111" && marque !== "0000";
+      const tag = ancienne ? r.id : String(r.id).slice(0, 18), n = (r.nom || "").toLowerCase();
+      const avant = actives.length;
+      actives = actives.filter((x) => x.tag !== tag && !(n && (x.nom || "").toLowerCase() === n));
+      if (marque === "0000") {
+        // retrait d'une réaction sans prénom posée avant cette version
+        if (avant === actives.length && !n) { const i = actives.findIndex((x) => x.ancienne && !x.nom && x.emoji === r.emoji); if (i >= 0) actives.splice(i, 1); }
+        return;
+      }
+      actives.push({ tag, nom: r.nom, emoji: r.emoji, ancienne });
+    });
+    return actives;
+  }
+
   // Réactions et commentaires (pour tout le monde)
   function brancher(conteneur, { nomParDefaut = "", apres } = {}) {
     conteneur.querySelectorAll(".pc-medias img[data-zoom]").forEach((img) => img.onclick = () => {
@@ -144,13 +175,14 @@ window.CARNET = (() => {
     conteneur.querySelectorAll(".pc-form input[name=nom]").forEach((i) => { if (!i.value) i.value = nomMemo(); });
     conteneur.querySelectorAll("[data-reac]").forEach((b) => b.onclick = async () => {
       const post = b.closest("[data-post]").dataset.post;
-      if (localStorage.getItem(`reac-${post}-${b.dataset.reac}`)) return; // une fois par emoji
-      b.disabled = true;
+      const emoji = b.dataset.reac, retirer = b.classList.contains("moi"), rangee = [...b.parentElement.children];
+      rangee.forEach((x) => { x.disabled = true; });
       try {
-        await rest("reactions", { method: "POST", headers: { Prefer: "return=minimal" }, body: JSON.stringify({ post_id: post, emoji: b.dataset.reac, nom: nomMemo() || null }) });
-        localStorage.setItem(`reac-${post}-${b.dataset.reac}`, "1");
-        apres && apres();
-      } catch { alerteDouce(b, "Pas de réseau ?"); b.disabled = false; }
+        await rest("reactions", { method: "POST", headers: { Prefer: "return=minimal" }, body: JSON.stringify({ id: idReaction(retirer), post_id: post, emoji, nom: nomMemo() || null }) });
+        if (!retirer) C.reactions.forEach((e) => localStorage.removeItem(`reac-${post}-${e}`));
+        apres && await apres();
+      } catch { alerteDouce(b, "Pas de réseau ?"); }
+      rangee.forEach((x) => { x.disabled = false; });
     });
     conteneur.querySelectorAll("[data-ecrire]").forEach((b) => b.onclick = () => { const f = b.nextElementSibling; b.hidden = true; f.hidden = false; f.texte.focus(); });
     conteneur.querySelectorAll("form[data-form]").forEach((f) => f.onsubmit = async (e) => {

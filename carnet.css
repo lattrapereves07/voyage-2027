@@ -91,6 +91,7 @@
 .pc-reac { border: 0; background: var(--grain), #fff; box-shadow: 0 0 0 2px #fff, 1px 3px 6px -2px rgba(58,42,16,.3); border-radius: 99px; padding: .2rem .45rem; font-size: .95rem; cursor: pointer; flex: none; }
 .pc-qui { display: flex; flex-wrap: wrap; gap: .1rem .8rem; margin: 0 0 .5rem; font-size: .85rem; color: #6b5a44; }
 .pc-reac.a { background: var(--grain), #ffe0e6; transform: rotate(-3deg); }
+.pc-reac.moi { box-shadow: 0 0 0 2px #e05a6f; }
 .pc-reac b { font-size: .8rem; color: #c9503c; }
 .pc-coms { margin-top: .4rem; }
 .pc-com { background: var(--grain), #fff; border-radius: 12px; padding: .5rem .7rem; margin: .5rem 0; font-size: .95rem; box-shadow: 0 0 0 2px #fff, 1px 3px 7px -3px rgba(58,42,16,.3); }
