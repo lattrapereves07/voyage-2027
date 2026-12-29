@@ -87,7 +87,7 @@ window.CARNET = (() => {
       qui.get(r.emoji).add(r.nom);
     });
     const tag = monTag(), nom = monNom(estFamille);
-    const miens = actives.filter((r) => r.tag === tag || (nom && r.nom && r.nom.toLowerCase() === nom.toLowerCase())
+    const miens = actives.filter((r) => r.tag === tag || (r.ancienne && nom && r.nom && r.nom.toLowerCase() === nom.toLowerCase())
       || (!r.nom && r.ancienne && localStorage.getItem(`reac-${p.id}-${r.emoji}`))).map((r) => r.emoji);
     const coms = (p.commentaires || []).slice().sort((a, b) => a.created_at.localeCompare(b.created_at));
     return `<article class="page-carnet" data-post="${esc(p.id || "")}"><div class="pc-papier">
@@ -139,7 +139,7 @@ window.CARNET = (() => {
     if (!t) { t = hasard(8); localStorage.setItem("carnet-appareil", t); }
     return enUuid(t + "0".repeat(16)).slice(0, 18);
   }
-  const monNom = (estFamille) => localStorage.getItem("carnet-nom") || (estFamille ? localStorage.getItem("carnet-auteur") || "Louis" : "");
+  const monNom = (estFamille) => (estFamille && localStorage.getItem("carnet-moi")) || localStorage.getItem("carnet-nom") || "";
   const idReaction = (retirer) => enUuid(monTag().replace(/-/g, "") + (retirer ? "0000" : "1111") + hasard(6));
   function reactionsActives(lignes) {
     let actives = [];
@@ -147,7 +147,7 @@ window.CARNET = (() => {
       const marque = String(r.id).slice(19, 23), ancienne = marque !== "1111" && marque !== "0000";
       const tag = ancienne ? r.id : String(r.id).slice(0, 18), n = (r.nom || "").toLowerCase();
       const avant = actives.length;
-      actives = actives.filter((x) => x.tag !== tag && !(n && (x.nom || "").toLowerCase() === n));
+      actives = actives.filter((x) => x.tag !== tag && !(x.ancienne && n && (x.nom || "").toLowerCase() === n));
       if (marque === "0000") {
         // retrait d'une réaction sans prénom posée avant cette version
         if (avant === actives.length && !n) { const i = actives.findIndex((x) => x.ancienne && !x.nom && x.emoji === r.emoji); if (i >= 0) actives.splice(i, 1); }
@@ -171,7 +171,7 @@ window.CARNET = (() => {
       conteneur.querySelectorAll(".pc-cr.voir").forEach((x) => x.classList.remove("voir"));
       if (!ouvert) b.classList.add("voir");
     });
-    const nomMemo = () => localStorage.getItem("carnet-nom") || nomParDefaut;
+    const nomMemo = () => nomParDefaut || localStorage.getItem("carnet-nom") || "";
     conteneur.querySelectorAll(".pc-form input[name=nom]").forEach((i) => { if (!i.value) i.value = nomMemo(); });
     conteneur.querySelectorAll("[data-reac]").forEach((b) => b.onclick = async () => {
       const post = b.closest("[data-post]").dataset.post;

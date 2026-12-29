@@ -7,7 +7,8 @@ window.CARNET_APP = (() => {
   const aujISO = () => { const d = new Date(); return new Date(d - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10); };
 
   const code = () => localStorage.getItem("carnet-code") || "";
-  const auteurDefaut = () => localStorage.getItem("carnet-auteur") || "Louis";
+  const auteurDefaut = () => localStorage.getItem("carnet-moi") || "";
+  const choisirMoi = (n) => { localStorage.setItem("carnet-moi", n); localStorage.setItem("carnet-nom", n); localStorage.removeItem("reacom-qui"); };
 
   // ---------- File d'attente (IndexedDB) ----------
   const db = new Promise((ok, ko) => {
@@ -41,6 +42,21 @@ window.CARNET_APP = (() => {
   function typeVideoSortie() {
     const t = ["video/mp4;codecs=avc1.42E01E,mp4a.40.2", "video/mp4", "video/webm;codecs=vp9,opus", "video/webm;codecs=vp8,opus", "video/webm"];
     return t.find((x) => window.MediaRecorder && MediaRecorder.isTypeSupported(x)) || "";
+  }
+
+  // Durée réelle d'un fichier vidéo (les enregistrements du navigateur ne l'indiquent pas toujours)
+  async function dureeVideo(blob) {
+    const v = document.createElement("video"), url = URL.createObjectURL(blob);
+    const d = await new Promise((ok) => {
+      const fini = () => { if (isFinite(v.duration) && v.duration > 0) ok(v.duration); };
+      v.onloadedmetadata = () => { if (isFinite(v.duration)) fini(); else v.currentTime = 1e7; };
+      v.ondurationchange = fini;
+      v.onerror = () => ok(null);
+      setTimeout(() => ok(null), 8000);
+      v.preload = "metadata"; v.src = url;
+    });
+    URL.revokeObjectURL(url);
+    return d;
   }
 
   // Ré-encode la vidéo en 720p ~2 Mbit/s. Se fait en temps réel : garder l'écran allumé.
@@ -83,6 +99,7 @@ window.CARNET_APP = (() => {
       src.connect(dest);
       dest.stream.getAudioTracks().forEach((t) => flux.addTrack(t));
     } catch { /* vidéo sans son */ }
+    let veille = null; try { veille = await navigator.wakeLock.request("screen"); } catch { /* pas disponible */ }
     const morceaux = [];
     const rec = new MediaRecorder(flux, { mimeType: mime, videoBitsPerSecond: 2_000_000, audioBitsPerSecond: 96_000 });
     rec.ondataavailable = (e) => e.data.size && morceaux.push(e.data);
@@ -101,7 +118,14 @@ window.CARNET_APP = (() => {
     await fini;
     actx && actx.close();
     URL.revokeObjectURL(url);
+    veille && veille.release().catch(() => {});
     const blob = new Blob(morceaux, { type: mime.split(";")[0] });
+    // Jamais de vidéo coupée : si la compression a perdu des secondes, on envoie l'original
+    const sortie = await dureeVideo(blob);
+    if (sortie && sortie < duree - 1.5) {
+      if (fichier.size > 50 * 1024 * 1024) throw new Error("La compression a coupé la vidéo. Réessaie, écran allumé, ou raccourcis-la.");
+      return { blob: fichier, vignette, w: v.videoWidth, h: v.videoHeight, type: fichier.type };
+    }
     if (blob.size > fichier.size && fichier.size < 50 * 1024 * 1024) return { blob: fichier, vignette, w: v.videoWidth, h: v.videoHeight, type: fichier.type };
     return { blob, vignette, w: W, h: H, type: mime.split(";")[0] };
   }
@@ -174,6 +198,7 @@ window.CARNET_APP = (() => {
         return window.CARNET.rendrePost({ ...it.post, medias }, { famille: true, enAttente: true });
       }).join("");
       vue.innerHTML = `
+        ${auteurDefaut() ? "" : `<section class="bloc"><h3>Ce téléphone est à</h3><div class="chips">${["Louis", "Mathilde"].map((n) => `<button class="chip" data-moi="${n}">${n}</button>`).join("")}</div></section>`}
         <section class="bloc">
           <div class="rangee" style="justify-content:space-between">
             <button class="btn corail" id="ecrire">Écrire une page</button>
@@ -190,6 +215,7 @@ window.CARNET_APP = (() => {
         ${window.CARNET.chapitres(posts).reverse().map((c) => `<div class="chap-titre"><span>${c.icone}</span><b>${esc(c.nom)}</b><small>${window.CARNET.datesCh(c)}</small><button class="lien-mini" data-chap="${c.n}">renommer</button></div>
           ${c.posts.map((p) => window.CARNET.rendrePost(p, { famille: true })).join("")}`).join("") || (attente.length ? "" : `<section class="bloc mot"><div class="em">📖</div><p>Le carnet est tout neuf. Première page ?</p></section>`)}`;
       $("#ecrire", vue).onclick = () => editeur();
+      vue.querySelectorAll("[data-moi]").forEach((b) => b.onclick = () => { choisirMoi(b.dataset.moi); rendreTout(); });
       vue.querySelectorAll("[data-brouv]").forEach((b) => b.onclick = () => editeur({ brouillon: brouillons.find((x) => x.id === b.dataset.brouv) }));
       vue.querySelectorAll("[data-brsup]").forEach((b) => b.onclick = async () => { if (confirm("Supprimer ce brouillon ?")) { await brouillonSuppr(b.dataset.brsup); rafraichir(); } });
       $("#regCarnet", vue).onclick = reglages;
@@ -254,13 +280,13 @@ window.CARNET_APP = (() => {
   function reglages() {
     A().feuille(`<h2>Réglages du carnet</h2>
       <label class="champ">Code famille (pour publier)<input id="rCode" value="${esc(code())}" autocomplete="off" autocapitalize="none"></label>
-      <label class="champ">Qui écrit sur ce téléphone ?<select id="rAut">${["Louis", "Mathilde"].map((n) => `<option ${n === auteurDefaut() ? "selected" : ""}>${n}</option>`).join("")}</select></label>
+      <label class="champ">Qui écrit sur ce téléphone ?<select id="rAut">${auteurDefaut() ? "" : `<option value="">Choisir</option>`}${["Louis", "Mathilde"].map((n) => `<option ${n === auteurDefaut() ? "selected" : ""}>${n}</option>`).join("")}</select></label>
       <p class="petit" id="rEtat"></p>
       <div class="rangee"><button class="btn" id="rOk">Enregistrer</button><button class="btn sec" id="rAnn">Fermer</button></div>`, (o) => {
       $("#rAnn", o).onclick = A().fermerFeuille;
       $("#rOk", o).onclick = async () => {
         const c = $("#rCode", o).value.trim().toLowerCase();
-        localStorage.setItem("carnet-auteur", $("#rAut", o).value);
+        if ($("#rAut", o).value && $("#rAut", o).value !== auteurDefaut()) choisirMoi($("#rAut", o).value);
         if (c && navigator.onLine) {
           $("#rEtat", o).textContent = "Vérification…";
           try { await window.CARNET.famille(c, "verifier"); }
@@ -440,6 +466,7 @@ window.CARNET_APP = (() => {
       $("#eGom", o).onclick = () => { garder(); atelierGommettes(e.gommettes, (sc) => { e.gommettes = sc && sc.items.length ? { ...sc, legende: e.gommettes && e.gommettes.legende } : null; rendre(); }); };
       $("#eOk", o).onclick = async () => {
         garder();
+        if (!e.auteur) { A().toast("Qui écrit ? Choisis un prénom en haut"); return; }
         if (!e.titre && !e.texte && !e.fichiers.length && !e.gommettes && !e.voix && !e.isao.length) { A().toast("La page est vide"); return; }
         const fichiers = e.fichiers.map(({ genre, blob, type, chemin, vignette, vignetteBlob, w, h, legende }) => ({ genre, blob, type, chemin, vignette, vignetteBlob, w, h, legende: (legende || "").trim() || null }));
         if (e.voix && e.voix.enLigne) { const m = e.voix.enLigne; fichiers.push({ genre: "audio", chemin: m.chemin, legende: m.legende }); }
