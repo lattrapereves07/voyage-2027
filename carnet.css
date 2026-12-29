@@ -165,7 +165,7 @@ figure.pc-gommettes { background: #fff; padding: 0 0 .1rem; }
 .v-onglets { flex: none; padding-top: 0; }
 .v-onglets button { flex: none; padding: 0 .8rem; white-space: nowrap; font-size: .95rem; height: 36px; }
 .pc-reactions::-webkit-scrollbar { display: none; }
-.pc-plus { display: block; border: 0; background: none; font: 600 .9rem Nunito, system-ui, sans-serif; color: #6b5a44; padding: .5rem 0 .1rem; cursor: pointer; }
+.pc-plus { display: block; border: 0; background: none; font: 700 1rem Nunito, system-ui, sans-serif; color: #0b7a8a; padding: .5rem 0 .3rem; cursor: pointer; }
 .pc-com[hidden] { display: none; }
 .pc-ecrire { border: 0; background: none; font-family: var(--main); font-size: 1.1rem; color: #0b7a8a; padding: .3rem 0; cursor: pointer; }
 .pc-form[hidden], .pc-ecrire[hidden] { display: none; }
@@ -182,13 +182,6 @@ figure.pc-gommettes { background: #fff; padding: 0 0 .1rem; }
 .reacom-choix { background: #fff; border-radius: 12px; padding: .5rem; margin: -.2rem 0 .5rem; box-shadow: 1px 4px 10px -4px rgba(58,42,16,.45); }
 .reacom-choix .chips { margin-bottom: .35rem; }
 .reacom-em { display: flex; gap: .2rem; flex-wrap: wrap; } .reacom-em button { border: 0; background: #f5efe3; border-radius: 10px; font-size: 1.2rem; padding: .2rem .35rem; }
-
-/* Messages des proches en petit : ils ne doivent pas prendre la page */
-.pc-com { font-size: .84rem; line-height: 1.35; padding: .3rem .55rem; margin: .3rem 0; }
-.pc-com b { font-size: .92rem; }
-.pc-com .pc-quand { font-size: .72rem; }
-.pc-com-reac { margin-top: .15rem; }
-.pc-plus { padding: .3rem 0 0; font-size: .82rem; }
 
 /* Récits longs raccourcis */
 .pc-texte.court { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4; line-clamp: 4; overflow: hidden; }

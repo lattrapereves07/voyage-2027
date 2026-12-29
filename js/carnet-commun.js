@@ -107,8 +107,8 @@ window.CARNET = (() => {
       <div class="pc-reactions">${window.CARNET_CFG.reactions.map((e) => `<button class="pc-reac ${compte[e] ? "a" : ""} ${miens.includes(e) ? "moi" : ""}" data-reac="${e}" aria-pressed="${miens.includes(e)}">${e}${compte[e] ? ` <b>${compte[e]}</b>` : ""}</button>`).join("")}</div>
       ${qui.size ? `<div class="pc-qui">${[...qui].map(([e, n]) => `<span>${esc(e)} ${esc([...n].join(", "))}</span>`).join("")}</div>` : ""}
       <div class="pc-coms">
-        ${coms.length > 2 ? `<button class="pc-plus" type="button" data-plus="${esc(p.id)}" data-n="${coms.length - 2}">${comsOuverts.has(p.id) ? "Replier" : `Voir (${coms.length - 2})`}</button>` : ""}
-        ${coms.map((c, i) => `<div class="pc-com" ${i < coms.length - 2 && !comsOuverts.has(p.id) ? "hidden" : ""}><b>${esc(c.nom)}</b> <span class="pc-quand">${esc(fmtQuand(c.created_at))}</span>${estFamille ? ` <button class="pc-sup" data-supcom="${esc(c.id)}" aria-label="Supprimer">✕</button>` : ""}<div>${esc(c.texte)}</div>${reacCom(c, estFamille)}</div>`).join("")}
+        ${coms.length ? `<button class="pc-plus" type="button" data-plus="${esc(p.id)}" >${comsOuverts.has(p.id) ? "Masquer les commentaires" : `Voir les commentaires (${coms.length})`}</button>` : ""}
+        ${coms.map((c, i) => `<div class="pc-com" ${comsOuverts.has(p.id) ? "" : "hidden"}><b>${esc(c.nom)}</b> <span class="pc-quand">${esc(fmtQuand(c.created_at))}</span>${estFamille ? ` <button class="pc-sup" data-supcom="${esc(c.id)}" aria-label="Supprimer">✕</button>` : ""}<div>${esc(c.texte)}</div>${reacCom(c, estFamille)}</div>`).join("")}
         <button class="pc-ecrire" data-ecrire>💬 Écrire un mot</button>
         <form class="pc-form" data-form="${esc(p.id)}" hidden>
           <input name="nom" placeholder="Ton prénom" maxlength="60" required>
@@ -179,10 +179,10 @@ window.CARNET = (() => {
       t.after(b); etat();
     });
     conteneur.querySelectorAll("[data-plus]").forEach((b) => b.onclick = () => {
-      const id = b.dataset.plus, ouvrir = !comsOuverts.has(id), coms = [...b.parentElement.querySelectorAll(".pc-com")], n = +b.dataset.n;
+      const id = b.dataset.plus, ouvrir = !comsOuverts.has(id), coms = [...b.parentElement.querySelectorAll(".pc-com")];
       if (ouvrir) comsOuverts.add(id); else comsOuverts.delete(id);
-      coms.slice(0, n).forEach((c) => { c.hidden = !ouvrir; });
-      b.textContent = ouvrir ? "Replier" : `Voir (${n})`;
+      coms.forEach((c) => { c.hidden = !ouvrir; });
+      b.textContent = ouvrir ? "Masquer les commentaires" : `Voir les commentaires (${coms.length})`;
     });
     meteoMaintenant(conteneur);
     conteneur.querySelectorAll(".pc-cr[data-noms]").forEach((b) => b.onclick = () => {
@@ -212,6 +212,7 @@ window.CARNET = (() => {
       f.querySelector("button").disabled = true;
       try {
         await rest("commentaires", { method: "POST", headers: { Prefer: "return=minimal" }, body: JSON.stringify({ post_id: f.dataset.form, nom, texte }) });
+        comsOuverts.add(f.dataset.form);
         apres && apres();
       } catch { alerteDouce(f, "Envoi impossible, réessaie"); f.querySelector("button").disabled = false; }
     });
