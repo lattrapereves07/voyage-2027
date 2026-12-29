@@ -160,6 +160,8 @@ figure.pc-gommettes { background: #fff; padding: 0 0 .1rem; }
 .v-onglets { flex: none; padding-top: 0; }
 .v-onglets button { flex: none; padding: 0 .8rem; white-space: nowrap; font-size: .95rem; height: 36px; }
 .pc-reactions::-webkit-scrollbar { display: none; }
+.pc-plus { display: block; border: 0; background: none; font: 600 .9rem Nunito, system-ui, sans-serif; color: #6b5a44; padding: .5rem 0 .1rem; cursor: pointer; }
+.pc-com[hidden] { display: none; }
 .pc-ecrire { border: 0; background: none; font-family: var(--main); font-size: 1.1rem; color: #0b7a8a; padding: .3rem 0; cursor: pointer; }
 .pc-form[hidden], .pc-ecrire[hidden] { display: none; }
 .pc-reactions, .pc-medias, .pc-voix, .pc-gommettes { clear: both; }
