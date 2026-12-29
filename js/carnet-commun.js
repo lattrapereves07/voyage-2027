@@ -164,7 +164,7 @@ window.CARNET = (() => {
       const imgs = [...img.closest(".pc-medias").querySelectorAll("img[data-zoom]")];
       visionneuse(imgs.map((i) => ({ src: i.src, leg: i.alt })), imgs.indexOf(img));
     });
-    conteneur.querySelectorAll(".pc-jouer").forEach((b) => b.onclick = () => visionneuse([{ src: b.dataset.video, leg: b.dataset.leg, video: true }]));
+    conteneur.querySelectorAll(".pc-jouer").forEach((b) => b.onclick = () => visionneuse([{ src: b.dataset.video, leg: b.dataset.leg, video: true, poster: b.querySelector("img").src }]));
     meteoMaintenant(conteneur);
     conteneur.querySelectorAll(".pc-cr[data-noms]").forEach((b) => b.onclick = () => {
       const ouvert = b.classList.contains("voir");
@@ -202,10 +202,20 @@ window.CARNET = (() => {
   function visionneuse(srcs, depart = 0) {
     const v = document.createElement("div");
     v.className = "visionneuse";
-    v.innerHTML = `<div class="vz-bande">${srcs.map((s) => `<figure class="vz-case">${s.video ? `<video src="${esc(s.src)}" controls autoplay playsinline></video>` : `<img src="${esc(s.src)}" alt="">`}${s.leg ? `<figcaption>${esc(s.leg)}</figcaption>` : ""}</figure>`).join("")}</div>
+    v.innerHTML = `<div class="vz-bande">${srcs.map((s) => `<figure class="vz-case">${s.video ? `<div class="vz-video"><video src="${esc(s.src)}" poster="${esc(s.poster || "")}" controls autoplay playsinline preload="auto"></video><i class="vz-attente" aria-label="Chargement"></i></div>` : `<img src="${esc(s.src)}" alt="">`}${s.leg ? `<figcaption>${esc(s.leg)}</figcaption>` : ""}</figure>`).join("")}</div>
       <button class="vz-fermer" aria-label="Fermer">✕</button>${srcs.length > 1 ? `<div class="vz-compte"><span>${depart + 1}</span> / ${srcs.length}</div>` : ""}`;
     document.body.appendChild(v); document.body.style.overflow = "hidden";
     const bande = v.querySelector(".vz-bande");
+    // Vidéo : rond qui tourne tant que ça charge, et un nouvel essai tout seul si le premier échoue
+    v.querySelectorAll(".vz-video").forEach((z) => {
+      const film = z.querySelector("video"), rond = z.querySelector(".vz-attente"); let essais = 0;
+      ["playing", "canplay", "pause"].forEach((n) => film.addEventListener(n, () => { rond.hidden = true; }));
+      film.addEventListener("waiting", () => { rond.hidden = false; });
+      film.addEventListener("error", () => {
+        if (essais++ < 2) setTimeout(() => { if (film.isConnected) { film.load(); film.play().catch(() => {}); } }, 1500);
+        else { rond.hidden = true; alerteDouce(z, "La vidéo ne charge pas, réessaie avec un meilleur réseau"); }
+      });
+    });
     requestAnimationFrame(() => { bande.scrollLeft = depart * bande.clientWidth; });
     bande.onscroll = () => { const c = v.querySelector(".vz-compte span"); if (c) c.textContent = Math.round(bande.scrollLeft / bande.clientWidth) + 1; };
     const fermer = () => { v.remove(); document.body.style.overflow = ""; window.removeEventListener("popstate", fermer); };
