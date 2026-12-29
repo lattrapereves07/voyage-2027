@@ -66,6 +66,7 @@ window.CARNET = (() => {
     return esc(t).split(/\n{2,}/).map((p) => `<p>${p.replace(/\n/g, "<br>")}</p>`).join("");
   }
 
+  const textesOuverts = new Set(); // récits dépliés
   const comsOuverts = new Set(); // articles dont tous les messages sont dépliés
   function rendrePost(p, { famille: estFamille = false, enAttente = false } = {}) {
     const voix = (p.medias || []).filter((m) => m.type === "audio").map((m) =>
@@ -167,6 +168,16 @@ window.CARNET = (() => {
       visionneuse(imgs.map((i) => ({ src: i.src, leg: i.alt })), imgs.indexOf(img));
     });
     conteneur.querySelectorAll(".pc-jouer").forEach((b) => b.onclick = () => visionneuse([{ src: b.dataset.video, leg: b.dataset.leg, video: true, poster: b.querySelector("img").src }]));
+    // Récit long : les premières lignes, puis « Voir plus »
+    conteneur.querySelectorAll(".page-carnet .pc-texte").forEach((t) => {
+      const id = t.closest("[data-post]").dataset.post || t.textContent;
+      t.classList.add("court");
+      if (!t.clientHeight || t.scrollHeight <= t.clientHeight + 4) { t.classList.remove("court"); return; }
+      const b = document.createElement("button"); b.type = "button"; b.className = "pc-voirplus";
+      const etat = () => { const ouvert = textesOuverts.has(id); t.classList.toggle("court", !ouvert); b.textContent = ouvert ? "Replier" : "Voir plus"; };
+      b.onclick = () => { if (textesOuverts.has(id)) textesOuverts.delete(id); else textesOuverts.add(id); etat(); };
+      t.after(b); etat();
+    });
     conteneur.querySelectorAll("[data-plus]").forEach((b) => b.onclick = () => {
       const id = b.dataset.plus, ouvrir = !comsOuverts.has(id), coms = [...b.parentElement.querySelectorAll(".pc-com")], n = +b.dataset.n;
       if (ouvrir) comsOuverts.add(id); else comsOuverts.delete(id);
