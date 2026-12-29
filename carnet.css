@@ -189,3 +189,6 @@ figure.pc-gommettes { background: #fff; padding: 0 0 .1rem; }
 /* Récits longs raccourcis */
 .pc-texte.court { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4; line-clamp: 4; overflow: hidden; }
 .pc-voirplus { display: block; border: 0; background: none; font: 600 .9rem Nunito, system-ui, sans-serif; color: #0b7a8a; padding: .1rem 0 .3rem; cursor: pointer; }
+
+/* Qui a lu (appli familiale seulement) */
+.pc-lus { display: block; border: 0; background: none; font: 600 .92rem Nunito, system-ui, sans-serif; color: #7b5a36; padding: .2rem 0 .4rem; text-align: left; cursor: pointer; }

@@ -244,6 +244,7 @@
         ${c.posts.map((p) => CARNET.rendrePost(p)).join("")}
         <div class="chap-nav">${prec ? `<a href="#chapitre-${prec.n}">← ${CARNET.esc(prec.nom)}</a>` : "<span></span>"}${suiv ? `<a href="#chapitre-${suiv.n}">${CARNET.esc(suiv.nom)} →</a>` : ""}</div>`;
       CARNET.brancher(main, { apres: charger });
+      CARNET.suivreLectures(main);
       const actif = main.querySelector(".chap.on"); if (actif) actif.scrollIntoView({ block: "nearest", inline: "center" });
       if (versPost) { const art = main.querySelector(`[data-post="${versPost}"]`); if (art) art.scrollIntoView({ behavior: "smooth" }); }
     }

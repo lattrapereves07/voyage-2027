@@ -164,6 +164,52 @@ window.CARNET = (() => {
     return actives;
   }
 
+  // Qui a lu : la page des proches signale les pages restées à l'écran ; seule la famille voit la liste
+  async function lectures(corps) {
+    const r = await fetch(`${C.url}/functions/v1/carnet-lectures`, { method: "POST", headers: { ...entetes, "Content-Type": "application/json" }, body: JSON.stringify(corps), keepalive: true });
+    if (!r.ok) throw new Error(r.status);
+    return r.json();
+  }
+  let guetteur = null;
+  function suivreLectures(conteneur) {
+    if (localStorage.getItem("carnet-moi") || !window.IntersectionObserver) return; // nos téléphones ne comptent pas
+    if (guetteur) guetteur.disconnect();
+    const minuteries = new Map();
+    guetteur = new IntersectionObserver((vues) => vues.forEach((v) => {
+      clearTimeout(minuteries.get(v.target));
+      if (!v.isIntersecting) return;
+      minuteries.set(v.target, setTimeout(() => {
+        const article = v.target.closest("[data-post]");
+        if (document.visibilityState !== "visible" || !article || !article.isConnected) return;
+        const post = article.dataset.post, nom = localStorage.getItem("carnet-nom") || "", cle = `lu-${post}`;
+        if (localStorage.getItem(cle) === nom) return;
+        lectures({ action: "lu", post, nom, tag: monTag().replace(/-/g, "") }).then(() => localStorage.setItem(cle, nom)).catch(() => {});
+      }, 2000));
+    }), { threshold: 0.6 });
+    conteneur.querySelectorAll(".page-carnet .pc-tete").forEach((t) => guetteur.observe(t));
+  }
+
+  const lusOuverts = new Set();
+  function afficherLectures(conteneur, parPage, posts) {
+    // prénom retrouvé grâce aux réactions du même téléphone quand il manque
+    const connus = new Map();
+    posts.forEach((p) => (p.reactions || []).forEach((r) => { if (r.nom) connus.set(String(r.id).slice(0, 18).replace(/-/g, ""), r.nom); }));
+    conteneur.querySelectorAll(".page-carnet[data-post]").forEach((a) => {
+      const id = a.dataset.post, noms = new Map(); let anonymes = 0;
+      (parPage[id] || []).forEach((l) => {
+        const nom = (l.nom || connus.get(l.tag) || "").trim();
+        if (!nom) anonymes++; else if (!["louis", "mathilde"].includes(nom.toLowerCase())) noms.set(nom.toLowerCase(), nom);
+      });
+      const total = noms.size + anonymes, reactions = a.querySelector(".pc-reactions");
+      if (!total || !reactions) return;
+      const detail = [...noms.values(), ...(anonymes ? [anonymes > 1 ? `quelqu'un ×${anonymes}` : "quelqu'un"] : [])].join(", ");
+      const b = document.createElement("button"); b.type = "button"; b.className = "pc-lus";
+      const etat = () => { b.textContent = lusOuverts.has(id) ? `👀 ${detail}` : `👀 Lu par ${total}`; };
+      b.onclick = () => { if (lusOuverts.has(id)) lusOuverts.delete(id); else lusOuverts.add(id); etat(); };
+      etat(); reactions.before(b);
+    });
+  }
+
   // Réactions et commentaires (pour tout le monde)
   function brancher(conteneur, { nomParDefaut = "", apres } = {}) {
     conteneur.querySelectorAll(".pc-medias img[data-zoom]").forEach((img) => img.onclick = () => {
@@ -269,5 +315,5 @@ window.CARNET = (() => {
     el.after(s); setTimeout(() => s.remove(), 2500);
   }
 
-  return { rest, chargerPosts, famille, urlMedia, rendrePost, brancher, esc, METEO, meteoDepuisWmo, visionneuse, DRAPEAUX, chapitres, datesCh, DEPART, AVANT, cleCh };
+  return { lectures, suivreLectures, afficherLectures, rest, chargerPosts, famille, urlMedia, rendrePost, brancher, esc, METEO, meteoDepuisWmo, visionneuse, DRAPEAUX, chapitres, datesCh, DEPART, AVANT, cleCh };
 })();

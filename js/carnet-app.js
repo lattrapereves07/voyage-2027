@@ -234,6 +234,7 @@ window.CARNET_APP = (() => {
         });
       });
       window.CARNET.brancher(vue, { nomParDefaut: auteurDefaut(), apres: charger });
+      window.CARNET.afficherLectures(vue, JSON.parse(localStorage.getItem("carnet-lus") || "{}"), posts);
       vue.querySelectorAll("[data-modpost]").forEach((b) => b.onclick = () => {
         const p = posts.find((x) => x.id === b.dataset.modpost); if (!p) return;
         if (enFile.some((x) => x.client_id === p.client_id)) return A().toast("Une modification est déjà en attente d'envoi");
@@ -272,6 +273,12 @@ window.CARNET_APP = (() => {
     }
     rendreTout();
     charger();
+    if (code() && navigator.onLine) window.CARNET.lectures({ action: "liste", code: code() }).then((d) => {
+      const lus = JSON.stringify(d.lectures);
+      if (lus === localStorage.getItem("carnet-lus")) return;
+      localStorage.setItem("carnet-lus", lus);
+      if (vueEl === vue && location.hash.startsWith("#/carnet")) rendreTout();
+    }).catch(() => {});
     synchroniser();
     envoyerAvatars();
     recevoirAvatars().then((change) => { if (change && vueEl === vue && location.hash.startsWith("#/carnet")) rendreTout(); });
