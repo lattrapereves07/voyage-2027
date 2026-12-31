@@ -90,14 +90,15 @@ window.CARNET = (() => {
       if (m.type === "video" && vign) return `<figure class="pc-vid"><button type="button" class="pc-jouer" data-video="${esc(src)}" data-leg="${esc(m.legende || "")}" aria-label="Lire la vidéo"><img crossorigin="anonymous" src="${esc(vign)}" alt="${esc(m.legende || "")}" loading="lazy"><i>▶</i></button><figcaption>${esc(m.legende || "")}</figcaption></figure>`;
       return `<figure>${corps}<figcaption>${esc(m.legende || "")}</figcaption></figure>`;
     }).join("");
-    // Beaucoup de médias : une mosaïque où tout reste visible, les vidéos d'abord ; un toucher ouvre en grand
+    // Beaucoup de médias : 4 vignettes, les vidéos d'abord, et « +n » sur la dernière ; en grand, on les fait toutes défiler
     const visuels = (p.medias || []).filter((m) => m.type !== "audio").sort((a, b) => (b.type === "video") - (a.type === "video"));
     const nbV = visuels.filter((m) => m.type === "video").length, nbP = visuels.length - nbV;
     const combien = [nbV ? `🎥 ${nbV} vidéo${nbV > 1 ? "s" : ""}` : "", nbP ? `📷 ${nbP} photo${nbP > 1 ? "s" : ""}` : ""].filter(Boolean).join(" · ");
-    const mosaique = visuels.length < 4 ? "" : `<div class="pc-mosaique-titre">${combien}</div><div class="pc-mosaique">${visuels.map((m) => {
+    const mosaique = visuels.length < 4 ? "" : `<div class="pc-mosaique-titre">${combien}</div><div class="pc-mosaique">${visuels.map((m, i) => {
       const src = m.local || urlMedia(m.chemin), video = m.type === "video";
       const image = video ? (m.vignetteLocal || (m.vignette ? urlMedia(m.vignette) : "")) : src;
-      return `<button type="button" class="pc-tuile${video ? " video" : ""}" data-src="${esc(src)}" data-leg="${esc(m.legende || "")}" ${video ? `data-poster="${esc(image)}"` : ""} aria-label="${video ? "Lire la vidéo" : "Voir la photo"}">${image ? `<img crossorigin="anonymous" src="${esc(image)}" alt="${esc(m.legende || "")}" loading="lazy">` : ""}${video ? "<i>▶</i>" : ""}</button>`;
+      const reste = i === 3 ? visuels.length - 4 : 0;
+      return `<button type="button" ${i > 3 ? "hidden" : ""} class="pc-tuile${video ? " video" : ""}" data-src="${esc(src)}" data-leg="${esc(m.legende || "")}" ${video ? `data-poster="${esc(image)}"` : ""} aria-label="${video ? "Lire la vidéo" : "Voir la photo"}">${image ? `<img crossorigin="anonymous" src="${esc(image)}" alt="${esc(m.legende || "")}" loading="lazy">` : ""}${reste ? `<b>+${reste}</b>` : video ? "<i>▶</i>" : ""}</button>`;
     }).join("")}</div>`;
     const actives = reactionsActives(p.reactions || []), compte = {}, qui = new Map(); // qui : ceux qui ont donné leur prénom
     actives.forEach((r) => {
