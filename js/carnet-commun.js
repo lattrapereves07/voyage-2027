@@ -46,7 +46,7 @@ window.CARNET = (() => {
       else res.push({ nom, posts: [p] });
     });
     res.forEach((c, i) => {
-      c.n = i + 1; c.du = c.posts[0].jour; c.au = c.posts[c.posts.length - 1].jour;
+      c.n = i + 1; c.du = c.posts[0].jour; c.au = c.posts.map(finDe).sort().pop();
       const pays = c.posts.map((p) => p.pays).filter(Boolean);
       c.pays = pays.length ? pays.sort((a, b) => pays.filter((x) => x === b).length - pays.filter((x) => x === a).length)[0] : "";
       c.icone = c.nom === AVANT ? "🎒" : (DRAPEAUX(c.pays) || "📍");
@@ -60,6 +60,15 @@ window.CARNET = (() => {
   const urlMedia = (chemin) => `${C.url}/storage/v1/object/public/${C.bucket}/${chemin}`;
 
   const fmtJour = (iso) => new Date(iso + "T12:00:00").toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" });
+  // Article sur plusieurs jours : la date de fin voyage avec le dessin (gommettes.fin), sans colonne en plus
+  const finDe = (p) => (p.gommettes && p.gommettes.fin > p.jour ? p.gommettes.fin : p.jour);
+  function fmtPeriode(p) {
+    const a = p.jour, b = finDe(p);
+    if (a === b) return fmtJour(a);
+    const d = (iso, o) => new Date(iso + "T12:00:00").toLocaleDateString("fr-FR", o).replace(/^1(?!\d)/, "1er");
+    const long = { day: "numeric", month: "long" };
+    return `Du ${d(a, a.slice(0, 7) === b.slice(0, 7) ? { day: "numeric" } : long)} au ${d(b, long)}`;
+  }
   const fmtQuand = (ts) => new Date(ts).toLocaleString("fr-FR", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 
   function texteEnParagraphes(t) {
@@ -94,7 +103,7 @@ window.CARNET = (() => {
     const coms = (p.commentaires || []).slice().sort((a, b) => a.created_at.localeCompare(b.created_at));
     return `<article class="page-carnet" data-post="${esc(p.id || "")}"><div class="pc-papier">
       <div class="pc-tete"><div>
-        <div class="pc-date">${esc(fmtJour(p.jour))}${(p.ville || p.lieu) ? ` · 📍 ${esc(p.ville || p.lieu)}${p.pays ? " " + DRAPEAUX(p.pays) : ""}` : ""}</div>
+        <div class="pc-date${finDe(p) !== p.jour ? " periode" : ""}">${esc(fmtPeriode(p))}${(p.ville || p.lieu) ? ` · 📍 ${esc(p.ville || p.lieu)}${p.pays ? " " + DRAPEAUX(p.pays) : ""}` : ""}</div>
         ${p.titre ? `<h2 class="pc-titre">${esc(p.titre)}</h2>` : ""}
         <div class="pc-auteur">par ${esc(p.auteur)}${enAttente ? ' · <span class="pc-attente">⏳ en attente de réseau</span>' : ""}</div>
       </div>

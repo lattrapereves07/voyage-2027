@@ -329,13 +329,14 @@ window.CARNET_APP = (() => {
     return { tz: d.timezone, temp: Math.round(d.current.temperature_2m), meteo: window.CARNET.meteoDepuisWmo(d.current.weather_code) };
   }
 
+  const sansFin = (g) => { if (!g || !g.items || !g.items.length) return null; const { fin, ...dessin } = g; return dessin; };
   function editeur(opts = {}) {
     const br = opts.brouillon, mod = opts.post;
     const idBrouillon = br ? br.id : uid();
     // Modification d'un article publié : mêmes champs, les photos déjà en ligne ne sont pas renvoyées
     const enLigne = (m) => ({ genre: m.type, chemin: m.chemin, vignette: m.vignette, w: m.w, h: m.h, legende: m.legende || "", apercu: window.CARNET.urlMedia(m.vignette || m.chemin) });
     const son = mod && (mod.medias || []).find((m) => m.type === "audio");
-    const e = mod ? { auteur: mod.auteur, titre: mod.titre || "", jour: mod.jour, lieu: mod.lieu || "", texte: mod.texte || "", isao: mod.isao || [], gommettes: mod.gommettes,
+    const e = mod ? { auteur: mod.auteur, titre: mod.titre || "", jour: mod.jour, fin: (mod.gommettes && mod.gommettes.fin) || "", lieu: mod.lieu || "", texte: mod.texte || "", isao: mod.isao || [], gommettes: sansFin(mod.gommettes),
         fichiers: (mod.medias || []).filter((m) => m.type !== "audio").map(enLigne), voix: son ? { enLigne: son, apercu: window.CARNET.urlMedia(son.chemin) } : null, occupe: 0,
         place: mod.ville ? { ville: mod.ville, pays: mod.pays, lat: mod.lat, lon: mod.lon } : null, meteo: mod.meteo, temp: mod.temp, tz: mod.tz, chapitre: mod.chapitre || "", chapTouche: true }
       : br ? { ...br.e, occupe: 0, fichiers: br.e.fichiers.map((f) => ({ ...f, apercu: URL.createObjectURL(f.vignetteBlob || f.blob) })), voix: br.e.voix ? { blob: br.e.voix.blob, apercu: URL.createObjectURL(br.e.voix.blob) } : null }
@@ -369,6 +370,7 @@ window.CARNET_APP = (() => {
         <div class="chips">${["Louis", "Mathilde", "Tous les trois"].map((n) => `<button class="chip ${n === e.auteur ? "actif" : ""}" data-aut="${n}">${n}</button>`).join("")}</div>
         <label class="champ">Titre<input id="eT" value="${esc(e.titre)}" placeholder="Le jour où Isao a vu une tortue"></label>
         <label class="champ">Jour<input type="date" id="eJ" value="${e.jour}"></label>
+        <label class="champ">Jusqu'au (si plusieurs jours)<input type="date" id="eJ2" value="${e.fin || ""}" min="${e.jour}"></label>
         <section class="bloc e-chap"><h3>Chapitre</h3>
           <input id="eCh" maxlength="60" value="${esc(e.chapitre)}" placeholder="Nom du nouveau chapitre">
           <div class="chips">${chapsProposes().map((n) => `<button class="chip ${window.CARNET.cleCh(n) === window.CARNET.cleCh(e.chapitre) ? "actif" : ""}" data-ch="${esc(n)}">${esc(n)}</button>`).join("")}</div>
@@ -480,7 +482,7 @@ window.CARNET_APP = (() => {
         else if (e.voix) fichiers.push({ genre: "audio", blob: e.voix.blob, type: e.voix.blob.type || "audio/webm", legende: "La voix d'Isao" });
         await attenteMettre({
           client_id: mod ? mod.client_id : uid(), cree: Date.now(), fichiers,
-          post: { auteur: e.auteur, titre: e.titre.trim(), jour: e.jour, lieu: e.place ? e.place.ville : (e.lieu || "").trim(), chapitre: (e.chapitre || "").trim() || chapDefaut(), texte: e.texte.trim(), isao: [...anciensRessentis, ...e.isao], gommettes: e.gommettes,
+          post: { auteur: e.auteur, titre: e.titre.trim(), jour: e.jour, lieu: e.place ? e.place.ville : (e.lieu || "").trim(), chapitre: (e.chapitre || "").trim() || chapDefaut(), texte: e.texte.trim(), isao: [...anciensRessentis, ...e.isao], gommettes: e.fin > e.jour ? { ...(e.gommettes || {}), fin: e.fin } : e.gommettes,
             ...(e.place ? { ville: e.place.ville, pays: e.place.pays, lat: e.place.lat, lon: e.place.lon } : {}), tz: e.tz, meteo: e.meteo, temp: e.temp }
         });
         if (br) await brouillonSuppr(idBrouillon);
@@ -494,7 +496,7 @@ window.CARNET_APP = (() => {
       const g = (id) => { const el = $(id, o); return el ? el.value : null; };
       o.querySelectorAll("[data-leg]").forEach((i) => { const f = e.fichiers[+i.dataset.leg]; if (f) f.legende = i.value; });
       const j0 = e.jour;
-      e.titre = g("#eT") ?? e.titre; e.jour = g("#eJ") || e.jour; e.texte = g("#eX") ?? e.texte;
+      e.titre = g("#eT") ?? e.titre; e.jour = g("#eJ") || e.jour; e.fin = g("#eJ2") ?? e.fin; e.texte = g("#eX") ?? e.texte;
       const ch = g("#eCh"); if (ch !== null && ch !== e.chapitre) { e.chapitre = ch; e.chapTouche = true; }
       if (!e.chapTouche && e.jour !== j0) e.chapitre = chapDefaut();
       const gl = g("#eGomLeg"); if (gl !== null && e.gommettes) e.gommettes.legende = gl.trim() || undefined;
