@@ -45,8 +45,8 @@ window.CARNET_APP = (() => {
   }
 
   // Durée réelle d'un fichier vidéo (les enregistrements du navigateur ne l'indiquent pas toujours)
-  async function dureeVideo(blob) {
-    const v = document.createElement("video"), url = URL.createObjectURL(blob);
+  async function dureeVideo(source) {
+    const v = document.createElement("video"), url = typeof source === "string" ? source : URL.createObjectURL(source);
     const d = await new Promise((ok) => {
       const fini = () => { if (isFinite(v.duration) && v.duration > 0) ok(v.duration); };
       v.onloadedmetadata = () => { if (isFinite(v.duration)) fini(); else v.currentTime = 1e7; };
@@ -55,9 +55,11 @@ window.CARNET_APP = (() => {
       setTimeout(() => ok(null), 8000);
       v.preload = "metadata"; v.src = url;
     });
-    URL.revokeObjectURL(url);
+    if (url !== source) URL.revokeObjectURL(url);
+    v.removeAttribute("src"); v.load();
     return d;
   }
+  const mmss = (s) => `${Math.floor(Math.round(s) / 60)}:${String(Math.round(s) % 60).padStart(2, "0")}`;
 
   // Un fichier n'est envoyé tel quel que s'il se lit partout : H.264 ordinaire (ni 4:4:4, ni 10 bits, ni HEVC)
   async function lisiblePartout(fichier) {
@@ -428,7 +430,7 @@ window.CARNET_APP = (() => {
         <label class="champ">Récit<textarea id="eX" rows="7" placeholder="Raconte…">${esc(e.texte)}</textarea></label>
 
         <section class="bloc"><h3>Photos & vidéos</h3>
-          <div class="miniatures" id="eMin">${e.fichiers.map((f, i) => `<div class="vign-l"><div class="vign">${f.apercu ? `<img src="${esc(f.apercu)}">` : "🎬"}${f.genre === "video" ? `<i class="vign-film">▶</i>` : ""}<button data-supf="${i}">✕</button></div><input data-leg="${i}" maxlength="80" placeholder="Légende" value="${esc(f.legende || "")}">${e.fichiers.length > 1 ? `<span class="vign-ordre"><button type="button" data-monte="${i}" aria-label="Monter" ${i ? "" : "disabled"}>▲</button><button type="button" data-descend="${i}" aria-label="Descendre" ${i < e.fichiers.length - 1 ? "" : "disabled"}>▼</button></span>` : ""}</div>`).join("")}</div>
+          <div class="miniatures" id="eMin">${e.fichiers.map((f, i) => `<div class="vign-l"><div class="vign">${f.apercu ? `<img src="${esc(f.apercu)}">` : "🎬"}${f.genre === "video" ? `<i class="vign-film">▶</i><small class="vign-duree" data-duree="${i}">${f.duree ? mmss(f.duree) : "…"}</small>` : ""}<button data-supf="${i}">✕</button></div><input data-leg="${i}" maxlength="80" placeholder="Légende" value="${esc(f.legende || "")}">${e.fichiers.length > 1 ? `<span class="vign-ordre"><button type="button" data-monte="${i}" aria-label="Monter" ${i ? "" : "disabled"}>▲</button><button type="button" data-descend="${i}" aria-label="Descendre" ${i < e.fichiers.length - 1 ? "" : "disabled"}>▼</button></span>` : ""}</div>`).join("")}</div>
           ${e.occupe ? `<p class="petit">Compression en cours… ${e.progres || ""} Garde l'écran allumé.</p>` : ""}
           <div class="rangee"><label class="btn sec">📷 Photo<input type="file" id="eCam" accept="image/*" capture="environment" hidden></label><label class="btn sec">🎥 Vidéo<input type="file" id="eCamV" accept="video/*" capture="environment" hidden></label><label class="btn sec">+ Galerie<input type="file" id="eF" accept="image/*,video/*" multiple hidden></label></div>
         </section>
@@ -496,7 +498,18 @@ window.CARNET_APP = (() => {
       const deplacer = (i, j) => { garder(); [e.fichiers[i], e.fichiers[j]] = [e.fichiers[j], e.fichiers[i]]; rendre(); };
       o.querySelectorAll("[data-monte]").forEach((b) => b.onclick = () => deplacer(+b.dataset.monte, +b.dataset.monte - 1));
       o.querySelectorAll("[data-descend]").forEach((b) => b.onclick = () => deplacer(+b.dataset.descend, +b.dataset.descend + 1));
-      o.querySelectorAll("[data-supf]").forEach((b) => b.onclick = () => { garder(); e.fichiers.splice(+b.dataset.supf, 1); rendre(); });
+      o.querySelectorAll("[data-supf]").forEach((b) => b.onclick = () => {
+        const f = e.fichiers[+b.dataset.supf];
+        if (!confirm(f.genre === "video" ? `Retirer cette vidéo${f.duree ? ` de ${mmss(f.duree)}` : ""} ?` : "Retirer cette photo ?")) return;
+        garder(); e.fichiers.splice(e.fichiers.indexOf(f), 1); rendre();
+      });
+      // Durée des vidéos, pour les reconnaître
+      o.querySelectorAll("[data-duree]").forEach(async (el) => {
+        const f = e.fichiers[+el.dataset.duree]; if (!f || f.duree) return;
+        f.duree = await dureeVideo(f.blob || window.CARNET.urlMedia(f.chemin));
+        const i = e.fichiers.indexOf(f), z = o.querySelector(`[data-duree="${i}"]`);
+        if (z) z.textContent = f.duree ? mmss(f.duree) : "";
+      });
       const ajouter = async (ev) => {
         garder();
         const liste = [...ev.target.files];

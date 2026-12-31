@@ -227,3 +227,4 @@ figure.pc-gommettes { background: #fff; padding: 0 0 .1rem; }
 .miniatures:has(.vign-l) { flex-wrap: nowrap; align-items: stretch; }
 .vign-l { min-width: 0; width: 100%; }
 .vign-l input { width: 0; }
+.vign-duree { position: absolute; left: 0; right: 0; bottom: 0; text-align: center; font: 700 .72rem Nunito, system-ui, sans-serif; color: #101418; line-height: 14px; }
