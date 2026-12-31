@@ -237,6 +237,7 @@ window.CARNET_APP = (() => {
     p.textContent = n;
   }
   setTimeout(pastille, 0);
+  window.majPastille = pastille;
   function ouvrirMessages(rendreTout) {
     const liste = tousMessages().slice(0, 40), avant = lusJusqua();
     A().feuille(`<h2>Messages</h2>${liste.map((c, i) => `<button type="button" class="msg ${c.created_at > avant ? "neuf" : ""}" data-msg="${i}"><b>${esc(c.nom)}</b> ${esc(c.texte)}<small>sur « ${esc(c.post.titre || "Sans titre")} » · ${new Date(c.created_at).toLocaleString("fr-FR", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}</small></button>`).join("") || "<p>Pas encore de message.</p>"}

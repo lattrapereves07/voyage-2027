@@ -491,7 +491,7 @@
     }
     if (navigator.onLine && ordre.includes("carnet") && !caches.includes("carnet") && Date.now() - (ui.carnetMaj || 0) > 300000) {
       ui.carnetMaj = Date.now();
-      window.CARNET.chargerPosts().then((p) => { const avant = localStorage.getItem("carnet-cache"), apres = JSON.stringify(p); if (avant !== apres) { localStorage.setItem("carnet-cache", apres); if (["", "accueil"].includes(route())) rendre(); } }).catch(() => {});
+      window.CARNET.chargerPosts().then((p) => { const avant = localStorage.getItem("carnet-cache"), apres = JSON.stringify(p); if (avant !== apres) { localStorage.setItem("carnet-cache", apres); if (window.majPastille) window.majPastille(); if (["", "accueil"].includes(route())) rendre(); } }).catch(() => {});
     }
   }
 
@@ -1094,7 +1094,7 @@
   };
 
   // ---------- Hors ligne ----------
-  const VERSION = "0.35.7";
+  const VERSION = "0.36.0";
   const majReseau = () => { $("#horsLigne").hidden = navigator.onLine; };
   window.addEventListener("online", majReseau); window.addEventListener("offline", majReseau); majReseau();
   if ("serviceWorker" in navigator) {
