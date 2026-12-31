@@ -59,6 +59,15 @@ window.CARNET_APP = (() => {
     return d;
   }
 
+  // Un fichier n'est envoyé tel quel que s'il se lit partout : H.264 ordinaire (ni 4:4:4, ni 10 bits, ni HEVC)
+  async function lisiblePartout(fichier) {
+    if (fichier.type !== "video/mp4" || fichier.size > 50 * 1024 * 1024) return false;
+    const o = new Uint8Array(await fichier.arrayBuffer());
+    for (let i = o.indexOf(97); i >= 0; i = o.indexOf(97, i + 1)) // "avcC"
+      if (o[i + 1] === 118 && o[i + 2] === 99 && o[i + 3] === 67 && o[i + 4] === 1) return [66, 77, 88, 100].includes(o[i + 5]);
+    return false;
+  }
+
   // Ré-encode image par image (WebCodecs, bibliothèque Mediabunny) : fluide, et un MP4 standard lisible partout.
   // Renvoie null si le téléphone ne sait pas le faire : on passe alors par l'ancienne méthode.
   async function convertirVideo(fichier, duree, W, H, progression) {
@@ -109,7 +118,8 @@ window.CARNET_APP = (() => {
     await new Promise((ok) => { v.onseeked = ok; });
 
     const mime = typeVideoSortie();
-    const petiteDeja = fichier.size < 6 * 1024 * 1024 && /mp4|webm/.test(fichier.type);
+    const lisible = await lisiblePartout(fichier);
+    const petiteDeja = fichier.size < 6 * 1024 * 1024 && lisible;
     if (!mime || petiteDeja) {
       URL.revokeObjectURL(url);
       return { blob: fichier, vignette, w: v.videoWidth, h: v.videoHeight, type: fichier.type };
@@ -117,7 +127,7 @@ window.CARNET_APP = (() => {
     const converti = await convertirVideo(fichier, duree, W, H, progression);
     if (converti) {
       URL.revokeObjectURL(url);
-      if (converti.size > fichier.size && fichier.size < 20 * 1024 * 1024 && fichier.type === "video/mp4") return { blob: fichier, vignette, w: v.videoWidth, h: v.videoHeight, type: fichier.type };
+      if (lisible && converti.size > fichier.size && fichier.size < 20 * 1024 * 1024) return { blob: fichier, vignette, w: v.videoWidth, h: v.videoHeight, type: fichier.type };
       return { blob: converti, vignette, w: W, h: H, type: "video/mp4" };
     }
     const flux = c.captureStream(30);
@@ -157,7 +167,7 @@ window.CARNET_APP = (() => {
       if (fichier.size > 50 * 1024 * 1024) throw new Error("La compression a coupé la vidéo. Réessaie, écran allumé, ou raccourcis-la.");
       return { blob: fichier, vignette, w: v.videoWidth, h: v.videoHeight, type: fichier.type };
     }
-    if (blob.size > fichier.size && fichier.size < 50 * 1024 * 1024) return { blob: fichier, vignette, w: v.videoWidth, h: v.videoHeight, type: fichier.type };
+    if (lisible && blob.size > fichier.size) return { blob: fichier, vignette, w: v.videoWidth, h: v.videoHeight, type: fichier.type };
     return { blob, vignette, w: W, h: H, type: mime.split(";")[0] };
   }
 
@@ -305,7 +315,7 @@ window.CARNET_APP = (() => {
     rendreTout();
     charger();
     if (code() && navigator.onLine) window.CARNET.lectures({ action: "liste", code: code() }).then((d) => {
-      const lus = JSON.stringify(d.lectures);
+      const lus = JSON.stringify(d.lectures || {});
       if (lus === localStorage.getItem("carnet-lus")) return;
       localStorage.setItem("carnet-lus", lus);
       if (vueEl === vue && location.hash.startsWith("#/carnet")) rendreTout();
@@ -418,7 +428,7 @@ window.CARNET_APP = (() => {
         <label class="champ">Récit<textarea id="eX" rows="7" placeholder="Raconte…">${esc(e.texte)}</textarea></label>
 
         <section class="bloc"><h3>Photos & vidéos</h3>
-          <div class="miniatures" id="eMin">${e.fichiers.map((f, i) => `<div class="vign-l"><div class="vign">${f.genre === "video" ? "🎬" : `<img src="${f.apercu}">`}<button data-supf="${i}">✕</button></div><input data-leg="${i}" maxlength="80" placeholder="Légende" value="${esc(f.legende || "")}"></div>`).join("")}</div>
+          <div class="miniatures" id="eMin">${e.fichiers.map((f, i) => `<div class="vign-l"><div class="vign">${f.apercu ? `<img src="${esc(f.apercu)}">` : "🎬"}${f.genre === "video" ? `<i class="vign-film">▶</i>` : ""}<button data-supf="${i}">✕</button></div><input data-leg="${i}" maxlength="80" placeholder="Légende" value="${esc(f.legende || "")}">${e.fichiers.length > 1 ? `<span class="vign-ordre"><button type="button" data-monte="${i}" aria-label="Monter" ${i ? "" : "disabled"}>▲</button><button type="button" data-descend="${i}" aria-label="Descendre" ${i < e.fichiers.length - 1 ? "" : "disabled"}>▼</button></span>` : ""}</div>`).join("")}</div>
           ${e.occupe ? `<p class="petit">Compression en cours… ${e.progres || ""} Garde l'écran allumé.</p>` : ""}
           <div class="rangee"><label class="btn sec">📷 Photo<input type="file" id="eCam" accept="image/*" capture="environment" hidden></label><label class="btn sec">🎥 Vidéo<input type="file" id="eCamV" accept="video/*" capture="environment" hidden></label><label class="btn sec">+ Galerie<input type="file" id="eF" accept="image/*,video/*" multiple hidden></label></div>
         </section>
@@ -482,6 +492,10 @@ window.CARNET_APP = (() => {
       o.querySelectorAll("[data-ch]").forEach((b) => b.onclick = () => { garder(); e.chapitre = b.dataset.ch; e.chapTouche = true; rendre(); });
       $("#eJ", o).onchange = () => { garder(); rendre(); };
       o.querySelectorAll("[data-met]").forEach((b) => b.onclick = () => { garder(); e.meteo = e.meteo === b.dataset.met ? null : b.dataset.met; rendre(); });
+      // Ordre des photos et vidéos : c'est celui de l'article
+      const deplacer = (i, j) => { garder(); [e.fichiers[i], e.fichiers[j]] = [e.fichiers[j], e.fichiers[i]]; rendre(); };
+      o.querySelectorAll("[data-monte]").forEach((b) => b.onclick = () => deplacer(+b.dataset.monte, +b.dataset.monte - 1));
+      o.querySelectorAll("[data-descend]").forEach((b) => b.onclick = () => deplacer(+b.dataset.descend, +b.dataset.descend + 1));
       o.querySelectorAll("[data-supf]").forEach((b) => b.onclick = () => { garder(); e.fichiers.splice(+b.dataset.supf, 1); rendre(); });
       const ajouter = async (ev) => {
         garder();

@@ -90,8 +90,8 @@ window.CARNET = (() => {
       if (m.type === "video" && vign) return `<figure class="pc-vid"><button type="button" class="pc-jouer" data-video="${esc(src)}" data-leg="${esc(m.legende || "")}" aria-label="Lire la vidéo"><img crossorigin="anonymous" src="${esc(vign)}" alt="${esc(m.legende || "")}" loading="lazy"><i>▶</i></button><figcaption>${esc(m.legende || "")}</figcaption></figure>`;
       return `<figure>${corps}<figcaption>${esc(m.legende || "")}</figcaption></figure>`;
     }).join("");
-    // Beaucoup de médias : 4 vignettes, les vidéos d'abord, et « +n » sur la dernière ; en grand, on les fait toutes défiler
-    const visuels = (p.medias || []).filter((m) => m.type !== "audio").sort((a, b) => (b.type === "video") - (a.type === "video"));
+    // Beaucoup de médias : 4 vignettes et « +n » sur la dernière ; en grand, on les fait toutes défiler
+    const visuels = (p.medias || []).filter((m) => m.type !== "audio"); // dans l'ordre choisi à l'écriture
     const nbV = visuels.filter((m) => m.type === "video").length, nbP = visuels.length - nbV;
     const combien = [nbV ? `🎥 ${nbV} vidéo${nbV > 1 ? "s" : ""}` : "", nbP ? `📷 ${nbP} photo${nbP > 1 ? "s" : ""}` : ""].filter(Boolean).join(" · ");
     const mosaique = visuels.length < 4 ? "" : `<div class="pc-mosaique-titre">${combien}</div><div class="pc-mosaique">${visuels.map((m, i) => {
@@ -296,6 +296,7 @@ window.CARNET = (() => {
     v.className = "visionneuse";
     v.innerHTML = `<div class="vz-bande">${srcs.map((s) => `<figure class="vz-case">${s.video ? `<div class="vz-video"><video src="${esc(s.src)}" poster="${esc(s.poster || "")}" controls playsinline preload="none"></video><i class="vz-attente" aria-label="Chargement"></i></div>` : `<img src="${esc(s.src)}" alt="">`}${s.leg ? `<figcaption>${esc(s.leg)}</figcaption>` : ""}</figure>`).join("")}</div>
       ${srcs.length > 1 ? `<div class="vz-vignettes">${srcs.map((s, i) => `<button type="button" aria-label="${s.video ? "Vidéo" : "Photo"} ${i + 1}">${(s.video ? s.poster : s.src) ? `<img src="${esc(s.video ? s.poster : s.src)}" alt="" loading="lazy">` : ""}${s.video ? "<i>▶</i>" : ""}</button>`).join("")}</div>` : ""}
+      ${srcs.length > 1 ? `<button type="button" class="vz-fleche prec" aria-label="Précédente">‹</button><button type="button" class="vz-fleche suiv" aria-label="Suivante">›</button>` : ""}
       <button class="vz-fermer" aria-label="Fermer">✕</button>${srcs.length > 1 ? `<div class="vz-compte"><span>${depart + 1}</span> / ${srcs.length}</div>` : ""}`;
     document.body.appendChild(v); document.body.style.overflow = "hidden";
     const bande = v.querySelector(".vz-bande");
@@ -313,9 +314,19 @@ window.CARNET = (() => {
     if (rang) [...rang.children].forEach((b, i) => { b.onclick = () => { bande.scrollLeft = i * bande.clientWidth; montrer(i); }; });
     // Seule la vidéo affichée joue
     let courant = -1;
+    const aller = (n) => { if (n < 0 || n >= srcs.length) return; bande.scrollLeft = n * bande.clientWidth; montrer(n); };
+    const prec = v.querySelector(".vz-fleche.prec"), suiv = v.querySelector(".vz-fleche.suiv");
+    if (prec) { prec.onclick = () => aller(courant - 1); suiv.onclick = () => aller(courant + 1); }
+    const touches = (ev) => {
+      if (!v.isConnected) return document.removeEventListener("keydown", touches);
+      if (ev.key === "ArrowLeft" || ev.key === "ArrowRight") { ev.preventDefault(); aller(courant + (ev.key === "ArrowLeft" ? -1 : 1)); }
+      else if (ev.key === "Escape") history.back();
+    };
+    document.addEventListener("keydown", touches);
     const montrer = (n) => {
       if (n === courant) return;
       courant = n;
+      if (prec) { prec.hidden = n === 0; suiv.hidden = n === srcs.length - 1; }
       // la bande du bas suit : la vignette affichée reste au milieu
       [...(rang ? rang.children : [])].forEach((b, i) => b.classList.toggle("on", i === n));
       if (rang && rang.children[n]) { const b = rang.children[n]; rang.scrollTo({ left: b.offsetLeft - (rang.clientWidth - b.offsetWidth) / 2, behavior: "smooth" }); }

@@ -213,3 +213,17 @@ figure.pc-gommettes { background: #fff; padding: 0 0 .1rem; }
 .vz-vignettes button.on { border-color: #fff; opacity: 1; }
 .vz-vignettes img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .vz-vignettes i { position: absolute; inset: 0; display: grid; place-items: center; color: #fff; font-style: normal; text-shadow: 0 1px 4px rgba(0,0,0,.8); }
+/* Éditeur : ordre des photos et vidéos */
+.vign-l input { flex: 1; min-width: 0; }
+.vign { flex: none; }
+.vign-film { position: absolute; inset: 0 0 8px; display: grid; place-items: center; font-style: normal; font-size: 1.4rem; color: #fff; text-shadow: 0 1px 4px rgba(0,0,0,.8); pointer-events: none; }
+.vign-ordre { display: flex; flex-direction: column; gap: 6px; flex: none; }
+.vign-ordre button { width: 40px; height: 34px; border: 0; border-radius: 8px; background: #fff; box-shadow: 0 2px 5px rgba(0,0,0,.18); font-size: .9rem; color: #0b7a8a; cursor: pointer; }
+.vign-ordre button:disabled { opacity: .25; }
+/* Flèches gauche / droite */
+.vz-fleche { position: absolute; top: calc(50% - 40px); width: 44px; height: 44px; border-radius: 50%; border: 0; background: rgba(255,255,255,.75); color: #101418; font-size: 2rem; line-height: 1; padding: 0 0 5px; cursor: pointer; }
+.vz-fleche.prec { left: .5rem; } .vz-fleche.suiv { right: .5rem; }
+.vz-fleche[hidden] { display: none; }
+.miniatures:has(.vign-l) { flex-wrap: nowrap; align-items: stretch; }
+.vign-l { min-width: 0; width: 100%; }
+.vign-l input { width: 0; }
