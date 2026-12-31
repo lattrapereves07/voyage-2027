@@ -1,12 +1,12 @@
 // Service worker : l'appli entière est gardée sur le téléphone, sans date d'expiration.
 // Elle marche hors ligne même après des jours ou des semaines sans l'ouvrir.
 // Pour publier une mise à jour : changer VERSION.
-const VERSION = "v0.35.1";
+const VERSION = "v0.35.2";
 const CACHE = "voyage2027-" + VERSION;
 const FICHIERS = [
   "./", "index.html", "styles.css", "manifest.webmanifest",
   "js/app.js", "js/data-langues.js", "js/data-langues-plus.js", "js/data-infos.js", "js/data-phrases.js",
-  "js/config.js", "js/gommettes.js", "js/carnet-commun.js", "js/carnet-app.js",
+  "js/config.js", "js/gommettes.js", "js/carnet-commun.js", "js/carnet-app.js", "js/vendor/mediabunny.min.mjs",
   "carnet.css", "carnet.html", "fonts/patrick-hand-latin.woff2", "fonts/patrick-hand-latin-ext.woff2", "fonts/Fredoka.woff2", "fonts/Nunito.woff2",
   "icons/icon.svg", "icons/icon-192.png", "icons/icon-512.png", "icons/icon-maskable-512.png"
 ];

@@ -59,7 +59,32 @@ window.CARNET_APP = (() => {
     return d;
   }
 
-  // Ré-encode la vidéo en 720p ~2 Mbit/s. Se fait en temps réel : garder l'écran allumé.
+  // Ré-encode image par image (WebCodecs, bibliothèque Mediabunny) : fluide, et un MP4 standard lisible partout.
+  // Renvoie null si le téléphone ne sait pas le faire : on passe alors par l'ancienne méthode.
+  async function convertirVideo(fichier, duree, W, H, progression) {
+    if (!window.VideoEncoder) return null;
+    let veille = null;
+    try {
+      const M = await import("./vendor/mediabunny.min.mjs");
+      const input = new M.Input({ source: new M.BlobSource(fichier), formats: M.ALL_FORMATS });
+      const sortie = new M.Output({ format: new M.Mp4OutputFormat({ fastStart: "in-memory" }), target: new M.BufferTarget() });
+      const debit = Math.round(Math.min(2_500_000, 44 * 8 * 1024 * 1024 / duree - 100_000)); // toujours sous 50 Mo
+      const conv = await M.Conversion.init({ input, output: sortie, showWarnings: false,
+        video: { width: W, height: H, fit: "contain", codec: "avc", bitrate: debit, forceTranscode: true },
+        audio: { codec: "aac" } }); // le son AAC du téléphone est recopié tel quel
+      // ni image ni son ne doivent être perdus en route
+      if (!conv.isValid || conv.discardedTracks.some((d) => ["video", "audio"].includes(d.track.type))) return null;
+      conv.onProgress = (p) => progression && progression(p);
+      try { veille = await navigator.wakeLock.request("screen"); } catch { /* pas disponible */ }
+      await conv.execute();
+      const blob = new Blob([sortie.target.buffer], { type: "video/mp4" });
+      const d = await dureeVideo(blob);
+      return d && d >= duree - 1.5 ? blob : null;
+    } catch (err) { console.warn("conversion vidéo", err); return null; }
+    finally { veille && veille.release().catch(() => {}); }
+  }
+
+  // Vidéo en 720p. Garder l'écran allumé.
   async function compresserVideo(fichier, progression) {
     const url = URL.createObjectURL(fichier);
     const v = document.createElement("video");
@@ -88,6 +113,12 @@ window.CARNET_APP = (() => {
     if (!mime || petiteDeja) {
       URL.revokeObjectURL(url);
       return { blob: fichier, vignette, w: v.videoWidth, h: v.videoHeight, type: fichier.type };
+    }
+    const converti = await convertirVideo(fichier, duree, W, H, progression);
+    if (converti) {
+      URL.revokeObjectURL(url);
+      if (converti.size > fichier.size && fichier.size < 20 * 1024 * 1024 && fichier.type === "video/mp4") return { blob: fichier, vignette, w: v.videoWidth, h: v.videoHeight, type: fichier.type };
+      return { blob: converti, vignette, w: W, h: H, type: "video/mp4" };
     }
     const flux = c.captureStream(30);
     // le son passe par WebAudio, sans sortir dans le haut-parleur
