@@ -90,6 +90,15 @@ window.CARNET = (() => {
       if (m.type === "video" && vign) return `<figure class="pc-vid"><button type="button" class="pc-jouer" data-video="${esc(src)}" data-leg="${esc(m.legende || "")}" aria-label="Lire la vidéo"><img crossorigin="anonymous" src="${esc(vign)}" alt="${esc(m.legende || "")}" loading="lazy"><i>▶</i></button><figcaption>${esc(m.legende || "")}</figcaption></figure>`;
       return `<figure>${corps}<figcaption>${esc(m.legende || "")}</figcaption></figure>`;
     }).join("");
+    // Beaucoup de médias : une mosaïque où tout reste visible, les vidéos d'abord ; un toucher ouvre en grand
+    const visuels = (p.medias || []).filter((m) => m.type !== "audio").sort((a, b) => (b.type === "video") - (a.type === "video"));
+    const nbV = visuels.filter((m) => m.type === "video").length, nbP = visuels.length - nbV;
+    const combien = [nbV ? `🎥 ${nbV} vidéo${nbV > 1 ? "s" : ""}` : "", nbP ? `📷 ${nbP} photo${nbP > 1 ? "s" : ""}` : ""].filter(Boolean).join(" · ");
+    const mosaique = visuels.length < 4 ? "" : `<div class="pc-mosaique-titre">${combien}</div><div class="pc-mosaique">${visuels.map((m) => {
+      const src = m.local || urlMedia(m.chemin), video = m.type === "video";
+      const image = video ? (m.vignetteLocal || (m.vignette ? urlMedia(m.vignette) : "")) : src;
+      return `<button type="button" class="pc-tuile${video ? " video" : ""}" data-src="${esc(src)}" data-leg="${esc(m.legende || "")}" ${video ? `data-poster="${esc(image)}"` : ""} aria-label="${video ? "Lire la vidéo" : "Voir la photo"}">${image ? `<img crossorigin="anonymous" src="${esc(image)}" alt="${esc(m.legende || "")}" loading="lazy">` : ""}${video ? "<i>▶</i>" : ""}</button>`;
+    }).join("")}</div>`;
     const actives = reactionsActives(p.reactions || []), compte = {}, qui = new Map(); // qui : ceux qui ont donné leur prénom
     actives.forEach((r) => {
       compte[r.emoji] = (compte[r.emoji] || 0) + 1;
@@ -110,7 +119,7 @@ window.CARNET = (() => {
       ${p.meteo || p.temp != null ? `<div class="pc-meteo"><i>Météo du jour</i>${p.meteo && METEO[p.meteo] ? `<b>${METEO[p.meteo][0]}</b><span>${METEO[p.meteo][1]}</span>` : ""}${p.temp != null ? `<span>${Math.round(p.temp)} °C</span>` : ""}</div>` : ""}
       </div>
       ${p.texte ? `<div class="pc-texte">${texteEnParagraphes(p.texte)}</div>` : ""}
-      ${medias ? `<div class="pc-medias n${Math.min((p.medias || []).filter((m) => m.type === "photo").length, 3)}">${medias}</div>` : ""}
+      ${mosaique || (medias ? `<div class="pc-medias n${Math.min((p.medias || []).filter((m) => m.type === "photo").length, 3)}">${medias}</div>` : "")}
       ${voix}
       ${p.gommettes && p.gommettes.items && p.gommettes.items.length ? `<figure class="pc-gommettes">${window.GOMMETTES.rendre(p.gommettes)}${p.gommettes.legende ? `<figcaption>${esc(p.gommettes.legende)}</figcaption>` : ""}</figure>` : ""}
       ${(p.isao || []).some((h) => window.GOMMETTES && window.GOMMETTES.estHumeur(h)) ? `<div class="pc-humeurs">${p.isao.filter((h) => window.GOMMETTES.estHumeur(h)).map((h) => `<span class="pc-hum2" title="${esc(window.GOMMETTES.EMOTIONS[h.split(":")[2]].nom)}"><svg viewBox="-4 -4 108 108">${window.GOMMETTES.humeurSVG(h)}</svg></span>`).join("")}</div>` : ""}
@@ -225,6 +234,10 @@ window.CARNET = (() => {
       const imgs = [...img.closest(".pc-medias").querySelectorAll("img[data-zoom]")];
       visionneuse(imgs.map((i) => ({ src: i.src, leg: i.alt })), imgs.indexOf(img));
     });
+    conteneur.querySelectorAll(".pc-tuile").forEach((b) => b.onclick = () => {
+      const tuiles = [...b.parentElement.children];
+      visionneuse(tuiles.map((t) => ({ src: t.dataset.src, leg: t.dataset.leg, video: t.classList.contains("video"), poster: t.dataset.poster })), tuiles.indexOf(b));
+    });
     conteneur.querySelectorAll(".pc-jouer").forEach((b) => b.onclick = () => visionneuse([{ src: b.dataset.video, leg: b.dataset.leg, video: true, poster: b.querySelector("img").src }]));
     // Récit long : les premières lignes, puis « Voir plus »
     conteneur.querySelectorAll(".page-carnet .pc-texte").forEach((t) => {
@@ -280,7 +293,7 @@ window.CARNET = (() => {
   function visionneuse(srcs, depart = 0) {
     const v = document.createElement("div");
     v.className = "visionneuse";
-    v.innerHTML = `<div class="vz-bande">${srcs.map((s) => `<figure class="vz-case">${s.video ? `<div class="vz-video"><video src="${esc(s.src)}" poster="${esc(s.poster || "")}" controls autoplay playsinline preload="auto"></video><i class="vz-attente" aria-label="Chargement"></i></div>` : `<img src="${esc(s.src)}" alt="">`}${s.leg ? `<figcaption>${esc(s.leg)}</figcaption>` : ""}</figure>`).join("")}</div>
+    v.innerHTML = `<div class="vz-bande">${srcs.map((s) => `<figure class="vz-case">${s.video ? `<div class="vz-video"><video src="${esc(s.src)}" poster="${esc(s.poster || "")}" controls playsinline preload="none"></video><i class="vz-attente" aria-label="Chargement"></i></div>` : `<img src="${esc(s.src)}" alt="">`}${s.leg ? `<figcaption>${esc(s.leg)}</figcaption>` : ""}</figure>`).join("")}</div>
       <button class="vz-fermer" aria-label="Fermer">✕</button>${srcs.length > 1 ? `<div class="vz-compte"><span>${depart + 1}</span> / ${srcs.length}</div>` : ""}`;
     document.body.appendChild(v); document.body.style.overflow = "hidden";
     const bande = v.querySelector(".vz-bande");
@@ -294,8 +307,19 @@ window.CARNET = (() => {
         else { rond.hidden = true; alerteDouce(z, "La vidéo ne charge pas, réessaie avec un meilleur réseau"); }
       });
     });
-    requestAnimationFrame(() => { bande.scrollLeft = depart * bande.clientWidth; });
-    bande.onscroll = () => { const c = v.querySelector(".vz-compte span"); if (c) c.textContent = Math.round(bande.scrollLeft / bande.clientWidth) + 1; };
+    // Seule la vidéo affichée joue
+    let courant = -1;
+    const montrer = (n) => {
+      if (n === courant) return;
+      courant = n;
+      [...bande.children].forEach((cas, i) => {
+        const film = cas.querySelector("video"); if (!film) return;
+        cas.querySelector(".vz-attente").hidden = i !== n;
+        if (i === n) { film.preload = "auto"; film.play().catch(() => { cas.querySelector(".vz-attente").hidden = true; }); } else film.pause();
+      });
+    };
+    requestAnimationFrame(() => { bande.scrollLeft = depart * bande.clientWidth; montrer(depart); });
+    bande.onscroll = () => { const n = Math.round(bande.scrollLeft / bande.clientWidth); const c = v.querySelector(".vz-compte span"); if (c) c.textContent = n + 1; montrer(n); };
     const fermer = () => { v.remove(); document.body.style.overflow = ""; window.removeEventListener("popstate", fermer); };
     v.querySelector(".vz-fermer").onclick = () => history.back();
     history.pushState({ vz: 1 }, ""); window.addEventListener("popstate", fermer); // le bouton retour du téléphone ferme
