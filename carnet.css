@@ -228,3 +228,21 @@ figure.pc-gommettes { background: #fff; padding: 0 0 .1rem; }
 .vign-l { min-width: 0; width: 100%; }
 .vign-l input { width: 0; }
 .vign-duree { position: absolute; left: 0; right: 0; bottom: 0; text-align: center; font: 700 .72rem Nunito, system-ui, sans-serif; color: #101418; line-height: 14px; }
+/* Passage d'une étape à l'autre */
+.chap-coupure { display: flex; align-items: center; gap: .7rem; margin: 2.6rem 0 0; font: 600 1.05rem Fredoka, sans-serif; color: #c2476b; }
+.chap-coupure::before, .chap-coupure::after { content: ""; flex: 1; border-top: 3px dashed currentColor; opacity: .5; }
+.chap-autre { display: flex; flex-direction: column; align-items: center; gap: .15rem; margin: 2.4rem 0 0; padding: 1rem 1rem 1.1rem; border-top: 3px dashed #c2476b; text-decoration: none; color: #2b2a33; text-align: center; }
+.chap-autre small { font: 600 1rem Fredoka, sans-serif; color: #c2476b; margin-bottom: .5rem; }
+.chap-autre span { font-size: 2.6rem; line-height: 1.1; }
+.chap-autre b { font: 700 1.6rem/1.15 Fredoka, sans-serif; color: #0b7a8a; }
+.chap-autre em { font-style: normal; color: #6b5a44; }
+.chap-autre i { font-style: normal; font: 600 1.05rem Fredoka, sans-serif; margin-top: .6rem; background: #0b7a8a; color: #fff; padding: .5rem 1.3rem; border-radius: 99px; }
+/* Nouveaux messages (appli familiale) */
+.btn-messages { display: flex; justify-content: center; align-items: center; gap: .5rem; width: 100%; margin-top: .7rem; }
+.pastille { min-width: 1.5rem; height: 1.5rem; padding: 0 .4rem; box-sizing: border-box; border-radius: 99px; background: #f2547d; color: #fff; font: 700 .85rem/1.5rem Nunito, sans-serif; text-align: center; }
+.tabbar a { position: relative; }
+.tabbar a .pastille { position: absolute; top: 2px; left: calc(50% + 8px); }
+.msg { display: block; width: 100%; text-align: left; border: 0; background: #fff; border-radius: 10px; padding: .6rem .75rem; margin: 0 0 .55rem; box-shadow: 0 2px 6px rgba(0,0,0,.12); font: inherit; color: inherit; cursor: pointer; }
+.msg.neuf { border-left: 6px solid #f2547d; background: #fff3f6; }
+.msg b { color: #0b7a8a; } .msg small { display: block; color: #7b5a36; }
+.pc-com.vise { outline: 3px solid #f2547d; outline-offset: 2px; }

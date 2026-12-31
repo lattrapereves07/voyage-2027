@@ -234,6 +234,7 @@
     let chaps = [];
     const main = document.getElementById("pages");
     const chapChoisi = () => { const m = location.hash.match(/^#chapitre-(\d+)/); const n = m ? +m[1] : chaps.length; return chaps[Math.min(Math.max(n, 1), chaps.length) - 1]; };
+    const carteEtape = (x, sens) => `<a class="chap-autre" href="#chapitre-${x.n}"><small>${sens}</small><span>${x.icone}</span><b>${CARNET.esc(x.nom)}</b><em>${CARNET.datesCh(x)} · ${x.posts.length} article${x.posts.length > 1 ? "s" : ""}</em><i>Voir cette étape</i></a>`;
     function afficher(versPost) {
       if (!chaps.length) return;
       const c = chapChoisi(), prec = chaps[c.n - 2], suiv = chaps[c.n];
@@ -242,7 +243,7 @@
         <nav class="chapitres" aria-label="Chapitres">${chaps.map((x) => `<a href="#chapitre-${x.n}" class="chap ${x === c ? "on" : ""}" ${x === c ? 'aria-current="true"' : ""}>
           <span class="chap-ic">${x.icone}</span><b>${CARNET.esc(x.nom)}</b><small>${CARNET.datesCh(x)}</small><small>${nb(x.posts.length)}</small></a>`).join("")}</nav>
         ${c.posts.map((p) => CARNET.rendrePost(p)).join("")}
-        <div class="chap-nav">${prec ? `<a href="#chapitre-${prec.n}">← ${CARNET.esc(prec.nom)}</a>` : "<span></span>"}${suiv ? `<a href="#chapitre-${suiv.n}">${CARNET.esc(suiv.nom)} →</a>` : ""}</div>`;
+        ${prec ? carteEtape(prec, "⬇ Étape précédente") : ""}${suiv ? carteEtape(suiv, "⬆ Étape suivante") : ""}`;
       CARNET.brancher(main, { apres: charger });
       CARNET.suivreLectures(main);
       const actif = main.querySelector(".chap.on"); if (actif) actif.scrollIntoView({ block: "nearest", inline: "center" });

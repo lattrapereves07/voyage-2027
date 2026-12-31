@@ -222,6 +222,39 @@ window.CARNET_APP = (() => {
   // ---------- Page Carnet (famille) ----------
   let vueEl = null;
   const CACHE = "carnet-cache";
+  // Messages des proches : ceux arrivés depuis la dernière fois qu'on a ouvert la liste sont « nouveaux »
+  const tousMessages = () => JSON.parse(localStorage.getItem(CACHE) || "[]")
+    .flatMap((p) => (p.commentaires || []).map((c) => ({ ...c, post: p })))
+    .filter((c) => (c.nom || "").trim().toLowerCase() !== auteurDefaut().toLowerCase())
+    .sort((a, b) => b.created_at.localeCompare(a.created_at));
+  const lusJusqua = () => localStorage.getItem("coms-lus") || new Date(Date.now() - 2 * 86400000).toISOString();
+  const nbNouveaux = () => tousMessages().filter((c) => c.created_at > lusJusqua()).length;
+  function pastille() {
+    const a = document.querySelector('.tabbar a[data-tab="carnet"]'); if (!a) return;
+    const n = nbNouveaux(); let p = a.querySelector(".pastille");
+    if (!n) { if (p) p.remove(); return; }
+    if (!p) { p = document.createElement("span"); p.className = "pastille"; a.appendChild(p); }
+    p.textContent = n;
+  }
+  setTimeout(pastille, 0);
+  function ouvrirMessages(rendreTout) {
+    const liste = tousMessages().slice(0, 40), avant = lusJusqua();
+    A().feuille(`<h2>Messages</h2>${liste.map((c, i) => `<button type="button" class="msg ${c.created_at > avant ? "neuf" : ""}" data-msg="${i}"><b>${esc(c.nom)}</b> ${esc(c.texte)}<small>sur « ${esc(c.post.titre || "Sans titre")} » · ${new Date(c.created_at).toLocaleString("fr-FR", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}</small></button>`).join("") || "<p>Pas encore de message.</p>"}
+      <div class="rangee"><button class="btn sec" id="msgFermer">Fermer</button></div>`, (o) => {
+      $("#msgFermer", o).onclick = A().fermerFeuille;
+      o.querySelectorAll("[data-msg]").forEach((b) => b.onclick = () => {
+        const c = liste[+b.dataset.msg];
+        A().fermerFeuille();
+        const art = vueEl.querySelector(`[data-post="${c.post.id}"]`); if (!art) return;
+        const plus = art.querySelector("[data-plus]"), com = art.querySelector(`[data-com="${c.id}"]`);
+        if (com && com.hidden && plus) plus.click();
+        if (com) { com.classList.add("vise"); com.scrollIntoView({ block: "center" }); setTimeout(() => com.classList.remove("vise"), 4000); }
+        else art.scrollIntoView();
+      });
+    });
+    if (tousMessages()[0]) localStorage.setItem("coms-lus", tousMessages()[0].created_at > new Date().toISOString() ? tousMessages()[0].created_at : new Date().toISOString());
+    pastille(); rendreTout();
+  }
   function rafraichir() { if (vueEl && location.hash.startsWith("#/carnet")) page(vueEl); }
 
   let enFile = [];
@@ -247,6 +280,7 @@ window.CARNET_APP = (() => {
             <button class="btn corail" id="ecrire">Écrire une page</button>
             <span class="rangee"><button class="btn sec mini" id="vignettes">Nos vignettes</button><button class="btn sec mini" id="regCarnet">Code famille</button></span>
           </div>
+          <button class="btn sec btn-messages" id="messages">💬 Messages${nbNouveaux() ? ` <span class="pastille">${nbNouveaux()}</span>` : ""}</button>
           <p class="petit" style="margin-top:.6rem">${attente.length ? `⏳ ${attente.length} page(s) en attente · <button class="lien-mini" id="syncMaint">publier maintenant</button>` : "Tout est publié."}
             · <a href="carnet.html" target="_blank" rel="noopener">voir la page des proches ↗</a></p>
           ${code() ? "" : `<p class="petit" style="color:var(--rouge)">Code famille manquant : touche « Code famille » pour pouvoir publier.</p>`}
@@ -255,9 +289,11 @@ window.CARNET_APP = (() => {
           <span class="txt"><b>${esc(b.e.titre || (b.e.texte || "").slice(0, 40) || "Sans titre")}</b><span class="petit">${b.e.fichiers.length ? `📷 ${b.e.fichiers.length} · ` : ""}${new Date(b.maj).toLocaleString("fr-FR", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}</span></span>
           <button class="btn mini" data-brouv="${b.id}">Reprendre</button><button class="lien-mini" data-brsup="${b.id}" aria-label="Supprimer">✕</button></div>`).join("")}</section>` : ""}
         ${pagesAttente}
-        ${window.CARNET.chapitres(posts).reverse().map((c) => `<div class="chap-titre"><span>${c.icone}</span><b>${esc(c.nom)}</b><small>${window.CARNET.datesCh(c)}</small><button class="lien-mini" data-chap="${c.n}">renommer</button></div>
+        ${window.CARNET.chapitres(posts).reverse().map((c, i) => `${i ? `<div class="chap-coupure">⬇ Étape précédente</div>` : ""}<div class="chap-titre"><span>${c.icone}</span><b>${esc(c.nom)}</b><small>${window.CARNET.datesCh(c)}</small><button class="lien-mini" data-chap="${c.n}">renommer</button></div>
           ${c.posts.map((p) => window.CARNET.rendrePost(p, { famille: true })).join("")}`).join("") || (attente.length ? "" : `<section class="bloc mot"><div class="em">📖</div><p>Le carnet est tout neuf. Première page ?</p></section>`)}`;
       $("#ecrire", vue).onclick = () => editeur();
+      $("#messages", vue).onclick = () => ouvrirMessages(rendreTout);
+      pastille();
       vue.querySelectorAll("[data-moi]").forEach((b) => b.onclick = () => { choisirMoi(b.dataset.moi); rendreTout(); });
       vue.querySelectorAll("[data-brouv]").forEach((b) => b.onclick = () => editeur({ brouillon: brouillons.find((x) => x.id === b.dataset.brouv) }));
       vue.querySelectorAll("[data-brsup]").forEach((b) => b.onclick = async () => { if (confirm("Supprimer ce brouillon ?")) { await brouillonSuppr(b.dataset.brsup); rafraichir(); } });

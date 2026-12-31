@@ -444,7 +444,7 @@
       ecrire: () => `<section class="carte-acc acc-ecrire"><button class="ec-btn" id="acEcr"><span>✏️</span>Écrire</button><button class="ec-btn" id="acPho"><span>📷</span>Photo</button><a class="ec-btn" href="#/carnet" id="acBr"><span>📝</span>Brouillons <i id="nbBr"></i></a></section>`,
       carnet: () => {
         const posts = JSON.parse(localStorage.getItem("carnet-cache") || "[]"), p = posts[0];
-        const vu = localStorage.getItem("carnet-vu") || "";
+        const vu = localStorage.getItem("coms-lus") || localStorage.getItem("carnet-vu") || "";
         const nouv = posts.flatMap((x) => (x.commentaires || []).map((c) => ({ ...c, post: x }))).filter((c) => c.created_at > vu).sort((a, b) => b.created_at.localeCompare(a.created_at));
         if (!p) return `<section class="carte-acc acc-carnet"><h2>📖 Carnet</h2><p class="vide">Pas encore de page. La première ?</p></section>`;
         const img = (p.medias || []).find((m) => m.type !== "audio" && (m.type !== "video" || m.vignette));

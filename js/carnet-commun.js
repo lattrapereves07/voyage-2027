@@ -130,7 +130,7 @@ window.CARNET = (() => {
       ${qui.size ? `<div class="pc-qui">${[...qui].map(([e, n]) => `<span>${esc(e)} ${esc([...n].join(", "))}</span>`).join("")}</div>` : ""}
       <div class="pc-coms">
         ${coms.length ? `<button class="pc-plus" type="button" data-plus="${esc(p.id)}" >${comsOuverts.has(p.id) ? "Masquer les commentaires" : `Voir les commentaires (${coms.length})`}</button>` : ""}
-        ${coms.map((c, i) => `<div class="pc-com" ${comsOuverts.has(p.id) ? "" : "hidden"}><b>${esc(c.nom)}</b> <span class="pc-quand">${esc(fmtQuand(c.created_at))}</span>${estFamille ? ` <button class="pc-sup" data-supcom="${esc(c.id)}" aria-label="Supprimer">✕</button>` : ""}<div>${esc(c.texte)}</div>${reacCom(c, estFamille)}</div>`).join("")}
+        ${coms.map((c, i) => `<div class="pc-com" data-com="${esc(c.id)}" ${comsOuverts.has(p.id) ? "" : "hidden"}><b>${esc(c.nom)}</b> <span class="pc-quand">${esc(fmtQuand(c.created_at))}</span>${estFamille ? ` <button class="pc-sup" data-supcom="${esc(c.id)}" aria-label="Supprimer">✕</button>` : ""}<div>${esc(c.texte)}</div>${reacCom(c, estFamille)}</div>`).join("")}
         <button class="pc-ecrire" data-ecrire>💬 Écrire un mot</button>
         <form class="pc-form" data-form="${esc(p.id)}" hidden>
           <input name="nom" placeholder="Ton prénom" maxlength="60" required>
