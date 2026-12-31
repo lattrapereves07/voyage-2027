@@ -104,7 +104,7 @@ window.CARNET = (() => {
     return `<article class="page-carnet" data-post="${esc(p.id || "")}"><div class="pc-papier">
       <div class="pc-tete"><div>
         <div class="pc-date${finDe(p) !== p.jour ? " periode" : ""}">${esc(fmtPeriode(p))}${(p.ville || p.lieu) ? ` · 📍 ${esc(p.ville || p.lieu)}${p.pays ? " " + DRAPEAUX(p.pays) : ""}` : ""}</div>
-        ${p.titre ? `<h2 class="pc-titre">${esc(p.titre)}</h2>` : ""}
+        ${p.titre ? `<h2 class="pc-titre"><span>${esc(p.titre)}</span></h2>` : ""}
         <div class="pc-auteur">par ${esc(p.auteur)}${enAttente ? ' · <span class="pc-attente">⏳ en attente de réseau</span>' : ""}</div>
       </div>
       ${p.meteo || p.temp != null ? `<div class="pc-meteo"><i>Météo du jour</i>${p.meteo && METEO[p.meteo] ? `<b>${METEO[p.meteo][0]}</b><span>${METEO[p.meteo][1]}</span>` : ""}${p.temp != null ? `<span>${Math.round(p.temp)} °C</span>` : ""}</div>` : ""}

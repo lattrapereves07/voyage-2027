@@ -32,9 +32,11 @@
 .pc-date { display: inline-block; font-family: var(--main); color: #7b5a36; font-size: 1.02rem; text-transform: capitalize; background: var(--grain), rgba(243,227,181,.9);
   padding: .1rem .6rem .15rem; transform: rotate(-2.2deg); margin: 0 0 .5rem -.3rem; max-width: 100%; }
 .page-carnet:nth-of-type(even) .pc-date { transform: rotate(1.6deg); background: var(--grain), rgba(214,242,236,.95); }
-.pc-titre { display: inline-block; font-family: var(--main); font-size: 1.95rem; font-weight: 400; margin: .1rem 0 .1rem; color: #0b7a8a; line-height: 1.05; transform: rotate(-1.3deg);
-  background: linear-gradient(transparent 58%, rgba(255,205,80,.45) 58% 88%, transparent 88%); padding: 0 .25rem; }
-.page-carnet:nth-of-type(even) .pc-titre { transform: rotate(1deg); background: linear-gradient(transparent 58%, rgba(242,84,125,.22) 58% 88%, transparent 88%); }
+.pc-titre { font-family: var(--main); font-size: 1.95rem; font-weight: 400; margin: .1rem 0 .1rem; color: #0b7a8a; line-height: 1.15; transform: rotate(-1.3deg); }
+/* surlignage ligne par ligne, quel que soit le nombre de lignes du titre */
+.pc-titre span { background: linear-gradient(transparent 58%, rgba(255,205,80,.45) 58% 88%, transparent 88%); padding: 0 .25rem; -webkit-box-decoration-break: clone; box-decoration-break: clone; }
+.page-carnet:nth-of-type(even) .pc-titre { transform: rotate(1deg); }
+.page-carnet:nth-of-type(even) .pc-titre span { background: linear-gradient(transparent 58%, rgba(242,84,125,.22) 58% 88%, transparent 88%); }
 .pc-auteur { font-family: var(--main); color: #9a6b3c; font-size: 1.05rem; margin: .1rem 0 .7rem .4rem; transform: rotate(-1deg); }
 .pc-attente { color: #c9503c; }
 /* date, titre, auteur à gauche, météo à droite : rien ne passe sous la météo */
