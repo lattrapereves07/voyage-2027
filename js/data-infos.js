@@ -35,7 +35,7 @@ window.PAYS = {
 };
 
 // Taux par défaut, approximatifs : modifiables dans l'appli.
-window.TAUX_DEFAUT = { HKD: 9.0, PHP: 66, VND: 30000, IDR: 18500, THB: 38 };
+window.TAUX_DEFAUT = { HKD: 9.0, PHP: 61.2, VND: 30000, IDR: 18500, THB: 38 };
 
 // Lieux connus (pour placer les étapes sur la carte sans connexion)
 window.LIEUX = {

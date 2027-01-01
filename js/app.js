@@ -25,6 +25,7 @@
     etapes: structuredClone(window.ETAPES_DEFAUT),
     rappels: window.RAPPELS_DEFAUT.map((r) => ({ ...r, fait: false })),
     taux: { ...window.TAUX_DEFAUT },
+    majPHP: 1, // 1er janv. : taux réel d'un retrait
     langue: "ceb",
     progres: {}, // { ceb: { motId: nbFoisSu } }
     rappelsSupprimes: [],
@@ -49,6 +50,7 @@
       if (s.valise) { const vids = new Set(s.valise.map((v) => v.id)); d.valise.forEach((v) => { if (!vids.has(v.id) && !(s.valiseSupprimes || []).includes(v.id)) s.valise.push(v); }); }
       // Liste d'affaires (remplace « À emporter ») : on garde les objets ajoutés à la main
       if (!s.sac) s.sac = [...d.sac, ...(s.valise || []).filter((v) => v.id.startsWith("u")).map((v) => ({ id: v.id, qui: v.cat === "isao" ? "isao" : "tous", t: v.t, ess: false, ok: false, ok2: false, m: Date.now() }))];
+      if (s.majPHP !== d.majPHP) { s.majPHP = d.majPHP; if (s.taux) s.taux.PHP = d.taux.PHP; }
       return { ...d, ...s, taux: { ...d.taux, ...s.taux } };
     } catch { return defaut(); }
   }
@@ -259,7 +261,7 @@
     return `<section class="conv-mini">
       <div class="cm-tete"><h2>💱 Convertir</h2><select id="cmDev" aria-label="Devise">${Object.entries(DEVISES).map(([k, [dr]]) => `<option value="${k}" ${k === d ? "selected" : ""}>${dr} ${k}</option>`).join("")}</select></div>
       <div class="cm-lignes"><label><input id="cmEur" inputmode="decimal" value="10"><span>€</span></label><b>⇄</b><label><input id="cmLoc" inputmode="decimal"><span>${d}</span></label></div>
-      <p class="petit">1 € ≈ ${fmtDev(etat.taux[d], d)} ${DEVISES[d][1]} · taux approximatif, modifiable dans Récap › Argent</p></section>`;
+      <p class="petit">1 € ≈ ${etat.taux[d].toLocaleString("fr-FR")} ${DEVISES[d][1]} · taux approximatif, modifiable dans Récap › Argent</p></section>`;
   }
   function brancherMiniConv() {
     const sel = $("#cmDev"); if (!sel) return;
@@ -421,7 +423,7 @@
           <div class="ici-grille">
             <div><small>Là-bas</small><b id="hLoc">${heureDans(tz)}</b></div>
             <div><small>France</small><b id="hFr">${heureDans("Europe/Paris")}</b><span>${dec > 0 ? "+" : ""}${dec} h là-bas</span></div>
-            <div><small>Monnaie</small><b>${DEVISES[d] ? DEVISES[d][0] : ""} ${d}</b><span>1 € ≈ ${fmtDev(etat.taux[d], d)}</span></div>
+            <div><small>Monnaie</small><b>${DEVISES[d] ? DEVISES[d][0] : ""} ${d}</b><span>1 € ≈ ${etat.taux[d].toLocaleString("fr-FR")}</span></div>
           </div></section>`;
       },
       meteo: () => `<section class="carte-acc acc-meteo"><div class="titre-ligne"><h2>Météo</h2><button class="lien-mini" id="mtMaj" aria-label="Actualiser la météo">↻ actualiser</button></div><div id="zMeteo">${blocMeteoHTML(JSON.parse(localStorage.getItem(CLE_METEO) || "null"), l)}</div></section>`,
@@ -1094,7 +1096,7 @@
   };
 
   // ---------- Hors ligne ----------
-  const VERSION = "0.36.0";
+  const VERSION = "0.36.1";
   const majReseau = () => { $("#horsLigne").hidden = navigator.onLine; };
   window.addEventListener("online", majReseau); window.addEventListener("offline", majReseau); majReseau();
   if ("serviceWorker" in navigator) {
