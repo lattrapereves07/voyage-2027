@@ -329,9 +329,9 @@
     chargerInfos();
     const auj = jourLocal(), jours = infosParJour(infosListe());
     if (!jours.length) { z.innerHTML = `<p class="vide">Rien pour l'instant.</p>`; return; }
-    const avenir = jours.filter(([j]) => j >= auj), passe = jours.filter(([j]) => j < auj);
-    const bloc = ([j, xs]) => `<section class="bloc info-jour"><h2>${jourInfo(j)}</h2>${xs.map(infoHTML).join("")}</section>`;
-    z.innerHTML = avenir.map(bloc).join("") + (passe.length ? `<details class="info-passe"><summary>Passé</summary>${passe.map(bloc).join("")}</details>` : "");
+    const avenir = jours.filter(([j]) => j >= auj), passe = jours.filter(([j]) => j && j < auj), pistes = jours.filter(([j]) => !j); // sans date = simple piste
+    const bloc = ([j, xs]) => `<section class="bloc info-jour"><h2>${j ? jourInfo(j) : "Pistes"}</h2>${xs.map(infoHTML).join("")}</section>`;
+    z.innerHTML = avenir.map(bloc).join("") + pistes.map(bloc).join("") + (passe.length ? `<details class="info-passe"><summary>Passé</summary>${passe.map(bloc).join("")}</details>` : "");
   }
 
   // ---------- Page Accueil : blocs personnalisables (chaque téléphone garde son ordre) ----------
@@ -1096,7 +1096,7 @@
   };
 
   // ---------- Hors ligne ----------
-  const VERSION = "0.36.1";
+  const VERSION = "0.36.2";
   const majReseau = () => { $("#horsLigne").hidden = navigator.onLine; };
   window.addEventListener("online", majReseau); window.addEventListener("offline", majReseau); majReseau();
   if ("serviceWorker" in navigator) {
