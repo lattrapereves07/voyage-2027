@@ -89,7 +89,9 @@ Deno.serve(async (req) => {
 
     case "preparer": {
       // Renvoie une URL d'envoi signée pour chaque fichier
-      const fichiers = Array.isArray(corps.fichiers) ? corps.fichiers.slice(0, 20) : [];
+      const fichiers = Array.isArray(corps.fichiers) ? corps.fichiers : [];
+      // Jamais de coupe silencieuse : au-delà de la limite, on le dit
+      if (fichiers.length > 401) return json({ erreur: "Trop de photos et vidéos sur une page (200 au plus)" }, 400);
       const sorties = [];
       for (const f of fichiers) {
         const ext = String(f.ext || "bin").replace(/[^a-z0-9]/gi, "").slice(0, 5);
@@ -104,6 +106,7 @@ Deno.serve(async (req) => {
     case "publier": {
       const p = corps.post || {};
       if (!p.client_id) return json({ erreur: "client_id manquant" }, 400);
+      if (Array.isArray(p.medias) && p.medias.length > 201) return json({ erreur: "Trop de photos et vidéos sur une page (200 au plus)" }, 400);
       const client_id = String(p.client_id).slice(0, 80);
       const { data: deja } = await db.from("posts").select("id").eq("client_id", client_id).maybeSingle();
       const pays = p.pays && /^[A-Za-z]{2}$/.test(p.pays) ? String(p.pays).toUpperCase() : null;
@@ -124,7 +127,7 @@ Deno.serve(async (req) => {
         temp: nombre(p.temp, -30, 55, 0),
         isao: Array.isArray(p.isao) ? p.isao.slice(0, 12).map((x: unknown) => String(x).slice(0, 30)) : [],
         gommettes: p.gommettes ?? null,
-        medias: Array.isArray(p.medias) ? p.medias.slice(0, 20) : [],
+        medias: Array.isArray(p.medias) ? p.medias : [],
       };
       const { data, error } = await db.from("posts").upsert(ligne, { onConflict: "client_id" }).select().single();
       if (error) return json({ erreur: error.message }, 500);

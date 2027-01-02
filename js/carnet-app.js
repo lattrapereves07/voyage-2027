@@ -35,8 +35,12 @@ window.CARNET_APP = (() => {
     const c = document.createElement("canvas");
     c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k);
     c.getContext("2d").drawImage(bmp, 0, 0, c.width, c.height);
+    const w = c.width, h = c.height;
+    bmp.close(); // libère la mémoire tout de suite (important avec beaucoup de photos)
     const blob = await new Promise((ok) => c.toBlob(ok, "image/jpeg", qualite));
-    return { blob, w: c.width, h: c.height };
+    c.width = c.height = 0;
+    if (!blob) throw new Error("Photo impossible à préparer");
+    return { blob, w, h };
   }
 
   function typeVideoSortie() {
@@ -187,6 +191,7 @@ window.CARNET_APP = (() => {
       if (!liste.length) return;
       if (!c) { if (!silencieux) A().toast("Ajoute le code famille (bouton « Code famille » du carnet)"); return; }
       for (const item of liste.sort((a, b) => a.cree - b.cree)) {
+       try {
         // 1. envoyer les fichiers pas encore envoyés
         const aEnvoyer = [];
         item.fichiers.forEach((f, i) => {
@@ -194,9 +199,12 @@ window.CARNET_APP = (() => {
           if (f.vignetteBlob && !f.vignette) aEnvoyer.push({ i, cle: "vignette", blob: f.vignetteBlob, type: "image/jpeg" });
         });
         if (aEnvoyer.length) {
-          const { fichiers } = await window.CARNET.famille(c, "preparer", { fichiers: aEnvoyer.map((x) => ({ ext: extDe(x.type) })) });
+          let cibles = [];
           for (let k = 0; k < aEnvoyer.length; k++) {
-            const x = aEnvoyer[k], cible = fichiers[k];
+            // Les adresses d'envoi sont demandées par lots de 20
+            if (k % 20 === 0) cibles = (await window.CARNET.famille(c, "preparer", { fichiers: aEnvoyer.slice(k, k + 20).map((x) => ({ ext: extDe(x.type) })) })).fichiers;
+            const x = aEnvoyer[k], cible = cibles[k % 20];
+            if (!cible) throw new Error("Envoi incomplet, réessaie");
             const r = await fetch(cible.url, { method: "PUT", headers: { "Content-Type": x.type.split(";")[0], "x-upsert": "true" }, body: x.blob });
             if (!r.ok) throw new Error("Envoi du fichier refusé (" + r.status + ")");
             item.fichiers[x.i][x.cle] = cible.chemin;
@@ -205,9 +213,18 @@ window.CARNET_APP = (() => {
         }
         // 2. publier la page
         const medias = item.fichiers.map((f) => ({ type: f.genre, chemin: f.chemin, vignette: f.vignette || null, w: f.w, h: f.h, legende: f.legende || null }));
-        await window.CARNET.famille(c, "publier", { post: { ...item.post, client_id: item.client_id, medias } });
+        const { post } = await window.CARNET.famille(c, "publier", { post: { ...item.post, client_id: item.client_id, medias } });
+        // Si le serveur n'a pas tout gardé, la page reste sur le téléphone
+        if (post && post.medias && post.medias.length < medias.length) throw new Error(`${post.medias.length} photos sur ${medias.length} enregistrées`);
         await attenteSuppr(item.client_id);
         publies++;
+       } catch (e) {
+        const erreur = navigator.onLine ? e.message : "Pas de réseau", nouvelle = erreur !== item.erreur;
+        item.erreur = erreur;
+        await attenteMettre(item);
+        if (!silencieux) A().toast("Publication interrompue : " + erreur);
+        if (nouvelle) rafraichir(); // sinon la page relancerait l'envoi en boucle
+       }
       }
     } catch (e) {
       if (!silencieux) A().toast("Publication interrompue : " + e.message);
@@ -282,7 +299,7 @@ window.CARNET_APP = (() => {
             <span class="rangee"><button class="btn sec mini" id="vignettes">Nos vignettes</button><button class="btn sec mini" id="regCarnet">Code famille</button></span>
           </div>
           <button class="btn sec btn-messages" id="messages">💬 Messages${nbNouveaux() ? ` <span class="pastille">${nbNouveaux()}</span>` : ""}</button>
-          <p class="petit" style="margin-top:.6rem">${attente.length ? `⏳ ${attente.length} page(s) en attente · <button class="lien-mini" id="syncMaint">publier maintenant</button>` : "Tout est publié."}
+          <p class="petit" style="margin-top:.6rem">${attente.length ? `⏳ ${attente.length} page(s) en attente · <button class="lien-mini" id="syncMaint">publier maintenant</button>${attente.some((x) => x.erreur) ? `<br><span style="color:var(--rouge)">Échec : ${esc(attente.find((x) => x.erreur).erreur)}</span>` : ""}` : "Tout est publié."}
             · <a href="carnet.html" target="_blank" rel="noopener">voir la page des proches ↗</a></p>
           ${code() ? "" : `<p class="petit" style="color:var(--rouge)">Code famille manquant : touche « Code famille » pour pouvoir publier.</p>`}
         </section>
@@ -442,11 +459,16 @@ window.CARNET_APP = (() => {
     const o = document.createElement("div");
     o.className = "atelier"; o.style.overflowY = "auto"; o.style.display = "block";
     document.body.appendChild(o);
-    const fermer = () => { if (enreg) enreg.stop(); o.remove(); };
+    let ferme = false, total = 0, faits = 0;
+    const fermer = () => { ferme = true; if (enreg) enreg.stop(); o.remove(); };
+    const sauverBrouillon = () => {
+      const { occupe, progres, ...reste } = e;
+      return brouillonMettre({ id: idBrouillon, maj: Date.now(), e: { ...reste, fichiers: e.fichiers.map(({ apercu, ...f }) => f), voix: e.voix ? { blob: e.voix.blob } : null } });
+    };
 
     const rendre = () => {
       o.innerHTML = `
-        <div class="atelier-haut"><button class="btn sec mini" id="eAnn">Annuler</button><b>${mod ? "Modifier" : br ? "Brouillon" : "Nouvelle page"}</b><button class="btn corail mini" id="eOk" ${e.occupe ? "disabled" : ""}>${mod ? "Enregistrer" : "Publier"}</button></div>
+        <div class="atelier-haut"><button class="btn sec mini" id="eAnn">Annuler</button><b>${mod ? "Modifier" : br ? "Brouillon" : "Nouvelle page"}</b><button class="btn corail mini" id="eOk" ${e.occupe ? "disabled" : ""}>${e.occupe ? `${Math.min(faits + 1, total)}/${total}…` : mod ? "Enregistrer" : "Publier"}</button></div>
         <div class="chips">${["Louis", "Mathilde", "Tous les trois"].map((n) => `<button class="chip ${n === e.auteur ? "actif" : ""}" data-aut="${n}">${n}</button>`).join("")}</div>
         <label class="champ">Titre<input id="eT" value="${esc(e.titre)}" placeholder="Le jour où Isao a vu une tortue"></label>
         <label class="champ">Jour<input type="date" id="eJ" value="${e.jour}"></label>
@@ -491,11 +513,10 @@ window.CARNET_APP = (() => {
 
       $("#eBrouillon", o).onclick = async () => {
         garder();
-        const { occupe, progres, ...reste } = e;
-        await brouillonMettre({ id: idBrouillon, maj: Date.now(), e: { ...reste, fichiers: e.fichiers.map(({ apercu, ...f }) => f), voix: e.voix ? { blob: e.voix.blob } : null } });
+        try { await sauverBrouillon(); } catch { return alert("Brouillon non gardé : plus de place sur le téléphone."); }
         fermer(); A().toast("Brouillon gardé sur le téléphone 📝"); rafraichir(); opts.apres && opts.apres();
       };
-      $("#eAnn", o).onclick = () => { if (mod ? confirm("Abandonner les modifications ?") : (!e.texte && !e.fichiers.length || confirm("Abandonner cette page ?"))) fermer(); };
+      $("#eAnn", o).onclick = () => { if (mod ? confirm("Abandonner les modifications ?") : (!e.texte && !e.fichiers.length || confirm("Abandonner cette page ?"))) { fermer(); if (!br && !mod) brouillonSuppr(idBrouillon).then(() => rafraichir()); } };
       o.querySelectorAll("[data-aut]").forEach((b) => b.onclick = () => { garder(); e.auteur = b.dataset.aut; rendre(); });
       o.querySelectorAll("[data-hum]").forEach((b) => b.onclick = () => {
         garder(); const h = b.dataset.hum;
@@ -550,8 +571,11 @@ window.CARNET_APP = (() => {
       const ajouter = async (ev) => {
         garder();
         const liste = [...ev.target.files];
-        e.occupe += liste.length; rendre();
+        if (!e.occupe) total = faits = 0;
+        e.occupe += liste.length; total += liste.length; rendre();
+        let rates = 0;
         for (const f of liste) {
+          if (ferme) return;
           try {
             if (f.type.startsWith("video/")) {
               const r = await compresserVideo(f, (p) => { e.progres = Math.round(p * 100) + " %"; const el = o.querySelector(".bloc .petit"); if (el && e.occupe) el.textContent = `Compression vidéo… ${e.progres} Garde l'écran allumé.`; });
@@ -560,9 +584,13 @@ window.CARNET_APP = (() => {
               const r = await compresserImage(f);
               e.fichiers.push({ genre: "photo", blob: r.blob, type: "image/jpeg", w: r.w, h: r.h, apercu: URL.createObjectURL(r.blob) });
             }
-          } catch (err) { A().toast(err.message || "Fichier non pris en charge"); }
-          e.occupe--; e.progres = ""; garder(); rendre();
+          } catch (err) { rates++; }
+          if (ferme) return;
+          e.occupe--; faits++; e.progres = ""; garder(); rendre();
+          // Gardé au fur et à mesure : si le téléphone ferme l'appli, on retrouve tout dans les brouillons
+          if (!mod && (faits % 3 === 0 || !e.occupe || f.type.startsWith("video/"))) await sauverBrouillon().catch(() => {});
         }
+        if (rates) alert(rates > 1 ? `${rates} fichiers n'ont pas pu être ajoutés.` : "1 fichier n'a pas pu être ajouté.");
       };
       ["#eF", "#eCam", "#eCamV"].forEach((id) => { $(id, o).onchange = ajouter; });
       $("#eVoix", o).onclick = () => { garder(); voixIsao(e, rendre); };
@@ -575,12 +603,13 @@ window.CARNET_APP = (() => {
         const fichiers = e.fichiers.map(({ genre, blob, type, chemin, vignette, vignetteBlob, w, h, legende }) => ({ genre, blob, type, chemin, vignette, vignetteBlob, w, h, legende: (legende || "").trim() || null }));
         if (e.voix && e.voix.enLigne) { const m = e.voix.enLigne; fichiers.push({ genre: "audio", chemin: m.chemin, legende: m.legende }); }
         else if (e.voix) fichiers.push({ genre: "audio", blob: e.voix.blob, type: e.voix.blob.type || "audio/webm", legende: "La voix d'Isao" });
-        await attenteMettre({
+        if (fichiers.length > 201) return alert("200 photos et vidéos au plus par page.");
+        try { await attenteMettre({
           client_id: mod ? mod.client_id : uid(), cree: Date.now(), fichiers,
           post: { auteur: e.auteur, titre: e.titre.trim(), jour: e.jour, lieu: e.place ? e.place.ville : (e.lieu || "").trim(), chapitre: (e.chapitre || "").trim() || chapDefaut(), texte: e.texte.trim(), isao: [...anciensRessentis, ...e.isao], gommettes: e.fin > e.jour ? { ...(e.gommettes || {}), fin: e.fin } : e.gommettes,
             ...(e.place ? { ville: e.place.ville, pays: e.place.pays, lat: e.place.lat, lon: e.place.lon } : {}), tz: e.tz, meteo: e.meteo, temp: e.temp }
-        });
-        if (br) await brouillonSuppr(idBrouillon);
+        }); } catch { return alert("Page non enregistrée : plus de place sur le téléphone."); }
+        await brouillonSuppr(idBrouillon);
         fermer(); opts.apres && opts.apres();
         A().toast(navigator.onLine ? "Enregistrée, publication…" : "Enregistrée ✔︎ Elle partira dès qu'il y a du réseau");
         rafraichir();
